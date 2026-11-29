@@ -44,11 +44,6 @@ document.addEventListener("DOMContentLoaded", () => {
         return `${now.getFullYear()}-${format2(now.getMonth() + 1)}-${format2(now.getDate())}`;
     };
 
-    const isAppleTouchDevice = () => {
-        const ua = navigator.userAgent || "";
-        return /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-    };
-
     function triggerSubtleFeedback(el, strength = "light") {
         if ("vibrate" in navigator) {
             try {
@@ -63,6 +58,27 @@ document.addEventListener("DOMContentLoaded", () => {
             setTimeout(() => el.classList.remove(cls), 160);
         }
     }
+
+    let keyboardMode = storageGet("keyboardMode") === "system" ? "system" : "app";
+
+    // Tastatur-Modul initialisieren (ausgelagert in keypad.js)
+    const keypad = typeof mods.initKeypad === "function"
+        ? mods.initKeypad({ initialMode: keyboardMode, onFeedback: triggerSubtleFeedback })
+        : {
+            open: () => {},
+            close: () => {},
+            register: () => {},
+            setMode: () => {},
+            applyModeToInputs: () => {},
+            parseHhMmString: () => null,
+            finalizeHhMmDigits: () => null
+        };
+
+    const closeCustomKeypad = () => keypad.close();
+    const parseHhMmString = (str) => keypad.parseHhMmString(str);
+    const finalizeHhMmDigits = (digits) => keypad.finalizeHhMmDigits(digits);
+    const registerKeypadInput = (el, opts, beforeOpen = null) => keypad.register(el, opts, beforeOpen);
+    const applyKeyboardModeToInputs = () => keypad.applyModeToInputs();
 
     const versionLabelEl = document.getElementById("app-version-label");
     if (versionLabelEl) versionLabelEl.textContent = `Version ${typeof APP_VERSION !== "undefined" ? APP_VERSION : "2.0.6"}`;
@@ -305,8 +321,6 @@ document.addEventListener("DOMContentLoaded", () => {
     let pauseWatcherEnabled = storageGet("pauseWatcherEnabled") !== "false";
     let pauseWatcherMode = storageGet("pauseWatcherMode") || "both";
     if (!["go", "come", "both"].includes(pauseWatcherMode)) pauseWatcherMode = "both";
-
-    let keyboardMode = storageGet("keyboardMode") === "system" ? "system" : "app";
 
     let isSmoker = storageGet("isSmoker") === "true";
     let smokeMinutesPerBreak = parseInt(storageGet("smokeMinutesPerBreak"), 10);
@@ -1289,7 +1303,7 @@ document.addEventListener("DOMContentLoaded", () => {
         activeWelcomePhrase = resolveCurrentPhraseText("greeting", false);
         if (window.applyAppIconTheme) window.applyAppIconTheme(appIconTheme);
         applyThemeColors(appHue, appLightness);
-        applyKeyboardModeToInputs();
+        keypad.setMode(keyboardMode);
         if (isSmoker) saveTodaySmokeData();
         updateSmokerUI();
         updateAccordionBadges();
@@ -1651,218 +1665,7 @@ document.addEventListener("DOMContentLoaded", () => {
         await forceAppReload();
     });
 
-    /* =========================================================
-       ECHTE UHRZEITEN & ZAHLENTASTATUR-ENGINE (IOS-STABIL)
-       ========================================================= */
-    const keypadSheet = document.getElementById("custom-keypad-sheet");
-    const keypadTargetBadge = document.getElementById("keypad-target-badge");
-
-    let kpState = null;
-    let lastKeypadKeyTime = 0;
-    let lastKeypadOpenTime = 0;
-    const boundKeypadInputs = new Set();
-
-    function syncKeypadViewportGeometry() {
-        if (!keypadSheet || !keypadSheet.classList.contains("active")) return;
-        if (window.visualViewport) {
-            const vv = window.visualViewport;
-            const bottomOffset = Math.max(0, window.innerHeight - (vv.offsetTop + vv.height));
-            keypadSheet.style.bottom = `${Math.round(bottomOffset)}px`;
-        } else {
-            keypadSheet.style.bottom = "0px";
-        }
-    }
-
-    if (window.visualViewport) {
-        window.visualViewport.addEventListener("resize", syncKeypadViewportGeometry);
-        window.visualViewport.addEventListener("scroll", syncKeypadViewportGeometry);
-    }
-
-    function applyKeyboardModeToInputs() {
-        const useSystem = keyboardMode === "system";
-        if (useSystem) closeCustomKeypad();
-        boundKeypadInputs.forEach((el) => {
-            if (!el || !document.body.contains(el)) return;
-            const opts = el._kpOpts || {};
-            if (useSystem) {
-                el.removeAttribute("readonly");
-                el.readOnly = false;
-                if (opts.mode === "hhmm") el.setAttribute("inputmode", "numeric");
-                else if (opts.allowDecimal || opts.allowNegative) el.setAttribute("inputmode", "decimal");
-                else el.setAttribute("inputmode", "numeric");
-            } else {
-                el.setAttribute("readonly", "readonly");
-                el.readOnly = true;
-                el.setAttribute("inputmode", "none");
-            }
-        });
-    }
-
-    function formatLiveHhMmDigits(digits) {
-        const clean = digits.replace(/\D/g, "").slice(0, 4);
-        if (!clean) return "";
-        if (clean.length === 1) return `${clean}_:__`;
-        if (clean.length === 2) return `${clean}:__`;
-        if (clean.length === 3) return `${clean.slice(0, 2)}:${clean[2]}_`;
-        return `${clean.slice(0, 2)}:${clean.slice(2, 4)}`;
-    }
-
-    function isValidRealClockParts(h, m) {
-        return Number.isInteger(h) && Number.isInteger(m) && h >= 0 && h <= 23 && m >= 0 && m <= 59;
-    }
-
-    function finalizeHhMmDigits(digits) {
-        const clean = String(digits || "").replace(/\D/g, "").slice(0, 4);
-        if (!clean) return "";
-        let h = 0, m = 0;
-        if (clean.length === 1) { h = parseInt(clean, 10); m = 0; }
-        else if (clean.length === 2) { h = parseInt(clean, 10); m = 0; }
-        else if (clean.length === 3) { h = parseInt(clean.slice(0, 2), 10); m = parseInt(clean[2], 10) * 10; }
-        else { h = parseInt(clean.slice(0, 2), 10); m = parseInt(clean.slice(2, 4), 10); }
-        if (!isValidRealClockParts(h, m)) return null;
-        return `${format2(h)}:${format2(m)}`;
-    }
-
-    function parseHhMmString(str) {
-        if (!str) return null;
-        const trimmed = str.trim();
-        if (!trimmed || trimmed.includes("_")) return null;
-        const colonMatch = trimmed.match(/^(\d{1,2})\s*[:.,]\s*(\d{1,2})$/);
-        if (colonMatch) {
-            const h = parseInt(colonMatch[1], 10);
-            const m = parseInt(colonMatch[2], 10);
-            if (!isValidRealClockParts(h, m)) return null;
-            return { h: format2(h), m: format2(m) };
-        }
-        const digitsOnly = trimmed.replace(/\D/g, "");
-        if (!digitsOnly) return null;
-        const formatted = finalizeHhMmDigits(digitsOnly);
-        if (!formatted) return null;
-        const [hh, mm] = formatted.split(":");
-        return { h: hh, m: mm };
-    }
-
-    function isEndAfterStart(startObj, endObj) {
-        if (!startObj || !endObj) return true;
-        const sSecs = timeObjToSecs(startObj);
-        const eSecs = timeObjToSecs(endObj);
-        if (sSecs === null || eSecs === null) return true;
-        return eSecs > sSecs;
-    }
-
-    function clearAllKeypadHighlights() {
-        document.querySelectorAll(".kg-pill.is-active").forEach(el => el.classList.remove("is-active"));
-        document.querySelectorAll(".keypad-bound-input.kp-focused").forEach(el => el.classList.remove("kp-focused"));
-    }
-
-    function openGlobalKeypad(config) {
-        if (keyboardMode === "system" || !keypadSheet) return;
-        if (kpState && kpState.onCommit) kpState.onCommit(kpState.el, true);
-        clearAllKeypadHighlights();
-
-        lastKeypadOpenTime = Date.now();
-        kpState = {
-            el: config.el,
-            mode: config.mode || "number",
-            label: config.label || "Eingabe",
-            min: config.min !== undefined ? config.min : null,
-            max: config.max !== undefined ? config.max : null,
-            allowDecimal: !!config.allowDecimal,
-            allowNegative: !!config.allowNegative,
-            step: config.step || 1,
-            nextEl: config.nextEl || null,
-            onCommit: config.onCommit || null,
-            fresh: true,
-            buffer: ""
-        };
-
-        if (kpState.mode === "hhmm") {
-            const parsed = parseHhMmString(kpState.el.value);
-            kpState.buffer = parsed ? `${parsed.h}${parsed.m}` : "";
-        } else kpState.buffer = (kpState.el.value || "").trim();
-
-        if (keypadTargetBadge) keypadTargetBadge.textContent = kpState.label;
-        const parentPill = kpState.el.closest(".kg-pill");
-        if (parentPill) parentPill.classList.add("is-active");
-        else kpState.el.classList.add("kp-focused");
-
-        if (window.scrollY !== 0 || document.documentElement.scrollTop !== 0) {
-            window.scrollTo(0, 0);
-        }
-        keypadSheet.classList.add("active");
-        syncKeypadViewportGeometry();
-    }
-
-    function closeCustomKeypad() {
-        if (kpState) {
-            const closingState = kpState;
-            if (closingState.mode === "hhmm" && closingState.buffer) {
-                const fin = finalizeHhMmDigits(closingState.buffer);
-                closingState.el.value = fin !== null ? fin : "";
-            }
-            kpState = null;
-            clearAllKeypadHighlights();
-            if (keypadSheet) {
-                keypadSheet.classList.remove("active");
-                keypadSheet.style.bottom = "0px";
-            }
-            if (closingState.onCommit) closingState.onCommit(closingState.el, true);
-        } else {
-            clearAllKeypadHighlights();
-            if (keypadSheet) {
-                keypadSheet.classList.remove("active");
-                keypadSheet.style.bottom = "0px";
-            }
-        }
-    }
-
-    function registerKeypadInput(el, opts, beforeOpen = null) {
-        if (!el) return;
-        el._kpOpts = opts;
-        if (boundKeypadInputs.has(el)) { applyKeyboardModeToInputs(); return; }
-        boundKeypadInputs.add(el);
-
-        let lastFire = 0;
-        el.addEventListener("pointerdown", (e) => {
-            if (el.disabled) return;
-            triggerSubtleFeedback(el.closest(".kg-pill") || el, "light");
-            if (keyboardMode === "system") return;
-            e.stopPropagation();
-            const now = Date.now();
-            if (now - lastFire < 220) return;
-            lastFire = now;
-            if (beforeOpen) beforeOpen();
-            openGlobalKeypad({ el, ...opts });
-        });
-        el.addEventListener("click", (e) => {
-            if (keyboardMode === "system") return;
-            e.stopPropagation();
-        });
-        el.addEventListener("focus", () => {
-            if (keyboardMode !== "system") return;
-            triggerSubtleFeedback(el.closest(".kg-pill") || el, "light");
-            if (!isAppleTouchDevice()) {
-                setTimeout(() => {
-                    try {
-                        if (typeof el.select === "function") el.select();
-                    } catch (e) {}
-                }, 0);
-            }
-        });
-        el.addEventListener("input", () => { if (keyboardMode === "system" && opts.onCommit) opts.onCommit(el, false); });
-        el.addEventListener("change", () => { if (keyboardMode === "system" && opts.onCommit) opts.onCommit(el, true); });
-        el.addEventListener("blur", () => {
-            if (keyboardMode !== "system") return;
-            if (opts.mode === "hhmm" && el.value.trim()) {
-                const fin = finalizeHhMmDigits(el.value);
-                el.value = fin !== null ? fin : "";
-            }
-            if (opts.onCommit) opts.onCommit(el, true);
-        });
-
-        applyKeyboardModeToInputs();
-    }
-
+    // Einstellungen-Inputs am Keypad registrieren
     registerKeypadInput(sollHoursInput, { mode: "number", label: "Soll-Stunden (0–24)", min: 0, max: 24, step: 1, nextEl: sollMinutesInput, onCommit: () => persistAllSettings() });
     registerKeypadInput(sollMinutesInput, { mode: "number", label: "Soll-Minuten (0–59)", min: 0, max: 59, step: 5, onCommit: () => persistAllSettings() });
     registerKeypadInput(pauseNotifyLeadInput, { mode: "number", label: "Vorwarnung (Minuten)", min: 1, max: 60, step: 5, onCommit: () => persistAllSettings() });
@@ -1870,140 +1673,11 @@ document.addEventListener("DOMContentLoaded", () => {
     registerKeypadInput(glzBaseInput, { mode: "number", label: "GLZ-Startsaldo (h)", min: -200, max: 300, step: 0.5, allowDecimal: true, allowNegative: true, onCommit: () => persistAllSettings() });
     registerKeypadInput(weeklyHoursInput, { mode: "number", label: "Wochenstunden (1–48)", min: 1, max: 48, step: 0.5, allowDecimal: true, onCommit: () => persistAllSettings() });
 
-    on("keypad-close-btn", "click", (e) => {
-        e.stopPropagation();
-        closeCustomKeypad();
-    });
-
-    function openNextBoundInput(nextTarget) {
-        if (!nextTarget || nextTarget.disabled) return;
-        if (keyboardMode === "system") {
-            if (!isAppleTouchDevice() && typeof nextTarget.focus === "function") nextTarget.focus();
-            return;
-        }
-        if (nextTarget._kpOpts) openGlobalKeypad({ el: nextTarget, ...nextTarget._kpOpts });
-    }
-
-    function handleKeypadPress(action) {
-        if (!kpState || keyboardMode === "system") return;
-        const st = kpState;
-        const el = st.el;
-
-        if (st.mode === "hhmm") {
-            if (/^[0-9]$/.test(action)) {
-                const candidate = (st.fresh || st.buffer.length >= 4) ? action : (st.buffer + action);
-                if (candidate.length === 1 && parseInt(candidate, 10) > 2) {
-                    st.buffer = "0" + candidate;
-                    st.fresh = false;
-                } else if (candidate.length === 2 && parseInt(candidate, 10) > 23) {
-                    return;
-                } else if (candidate.length === 3 && parseInt(candidate[2], 10) > 5) {
-                    return;
-                } else if (candidate.length === 4 && finalizeHhMmDigits(candidate) === null) {
-                    return;
-                } else {
-                    st.buffer = candidate;
-                    st.fresh = false;
-                }
-                el.value = formatLiveHhMmDigits(st.buffer);
-                if (st.onCommit) st.onCommit(el, false);
-            } else if (action === "del") {
-                st.fresh = false;
-                st.buffer = st.buffer.slice(0, -1);
-                el.value = st.buffer ? formatLiveHhMmDigits(st.buffer) : "";
-                if (st.onCommit) st.onCommit(el, false);
-            } else if (action === "-" || action === "+") {
-                const delta = action === "-" ? -15 : 15;
-                const parsed = parseHhMmString(el.value) || { h: "08", m: "00" };
-                const total = Math.min(23 * 60 + 59, Math.max(0, (parseInt(parsed.h, 10) * 60) + parseInt(parsed.m, 10) + delta));
-                const nh = format2(Math.floor(total / 60));
-                const nm = format2(total % 60);
-                st.buffer = `${nh}${nm}`;
-                st.fresh = false;
-                el.value = `${nh}:${nm}`;
-                if (st.onCommit) st.onCommit(el, false);
-            } else if (action === "enter") {
-                if (st.buffer) {
-                    const fin = finalizeHhMmDigits(st.buffer);
-                    el.value = fin !== null ? fin : "";
-                }
-                const nextTarget = st.nextEl;
-                closeCustomKeypad();
-                openNextBoundInput(nextTarget);
-            }
-            return;
-        }
-
-        if (/^[0-9]$/.test(action)) {
-            if (st.fresh) { st.buffer = action; st.fresh = false; }
-            else st.buffer = (st.buffer === "0") ? action : st.buffer + action;
-            el.value = st.buffer;
-            if (st.onCommit) st.onCommit(el, false);
-        } else if (action === "," || action === ".") {
-            if (!st.allowDecimal) return;
-            if (st.fresh) { st.buffer = "0,"; st.fresh = false; }
-            else if (!st.buffer.includes(",") && !st.buffer.includes(".")) {
-                st.buffer = (st.buffer === "" || st.buffer === "-") ? st.buffer + "0," : st.buffer + ",";
-            }
-            el.value = st.buffer;
-            if (st.onCommit) st.onCommit(el, false);
-        } else if (action === "del") {
-            st.fresh = false;
-            st.buffer = st.buffer.slice(0, -1);
-            el.value = st.buffer;
-            if (st.onCommit) st.onCommit(el, false);
-        } else if (action === "-" || action === "+") {
-            if (st.allowNegative && (st.fresh || st.buffer === "") && action === "-") {
-                st.buffer = "-"; st.fresh = false; el.value = st.buffer;
-            } else {
-                const rawVal = (st.buffer !== "" ? st.buffer : el.value) || "0";
-                let num = parseFloat(String(rawVal).replace(",", "."));
-                if (isNaN(num)) num = 0;
-                num = Math.round((num + (action === "-" ? -st.step : st.step)) * 100) / 100;
-                if (!st.allowNegative && num < 0) num = 0;
-                if (st.min !== null && num < st.min) num = st.min;
-                if (st.max !== null && num > st.max) num = st.max;
-                const formatted = String(num).replace(".", ",");
-                st.buffer = formatted; st.fresh = false; el.value = formatted;
-            }
-            if (st.onCommit) st.onCommit(el, false);
-        } else if (action === "enter") {
-            const nextTarget = st.nextEl;
-            closeCustomKeypad();
-            openNextBoundInput(nextTarget);
-        }
-    }
-
-    if (keypadSheet) {
-        keypadSheet.querySelectorAll(".kp-key").forEach((keyBtn) => {
-            keyBtn.addEventListener("pointerdown", (e) => {
-                e.stopPropagation();
-                triggerSubtleFeedback(keyBtn, "light");
-            });
-            keyBtn.addEventListener("click", (e) => {
-                e.stopPropagation();
-                const now = Date.now();
-                if (now - lastKeypadKeyTime < 60) return;
-                lastKeypadKeyTime = now;
-                const action = keyBtn.getAttribute("data-kp");
-                if (action) handleKeypadPress(action);
-            });
-        });
-    }
-
+    // Subtiles Feedback für normale Eingaben
     document.addEventListener("pointerdown", (e) => {
         const inp = e.target.closest("input, select");
         if (inp && !inp.disabled && !inp.classList.contains("keypad-bound-input")) {
             triggerSubtleFeedback(inp, "light");
-        }
-
-        if (!keypadSheet || !keypadSheet.classList.contains("active")) return;
-        if (Date.now() - lastKeypadOpenTime < 450) return;
-        const path = typeof e.composedPath === "function" ? e.composedPath() : [];
-        const insideSheet = path.includes(keypadSheet) || !!e.target.closest("#custom-keypad-sheet");
-        const insideInput = !!e.target.closest(".keypad-bound-input") || !!e.target.closest(".kg-pill");
-        if (!insideSheet && !insideInput) {
-            closeCustomKeypad();
         }
     }, { passive: true });
 
@@ -2020,6 +1694,14 @@ document.addEventListener("DOMContentLoaded", () => {
     function timeObjToSecs(t) {
         if (!t || t.h === "" || isNaN(parseInt(t.h, 10))) return null;
         return (parseInt(t.h, 10) * 3600) + ((parseInt(t.m, 10) || 0) * 60) + (parseInt(t.s, 10) || 0);
+    }
+
+    function isEndAfterStart(startObj, endObj) {
+        if (!startObj || !endObj) return true;
+        const sSecs = timeObjToSecs(startObj);
+        const eSecs = timeObjToSecs(endObj);
+        if (sSecs === null || eSecs === null) return true;
+        return eSecs > sSecs;
     }
 
     function getNowSecsOfDay() {

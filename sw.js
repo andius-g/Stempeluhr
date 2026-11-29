@@ -7,6 +7,7 @@ const ASSETS = [
   "./holidays-nds.js?v=206",
   "./phrases.js?v=206",
   "./pdf-export.js?v=206",
+  "./keypad.js?v=206",
   "./app.js?v=206",
   "./manifest.json",
   "./manifest-rose.json",
