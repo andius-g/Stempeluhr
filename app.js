@@ -1,5 +1,5 @@
 /* =========================================================
-   STEMPELUHR & WOCHENÜBERSICHT — ANWENDUNGSLOGIK (VERSION 2.0.5)
+   STEMPELUHR & WOCHENÜBERSICHT — ANWENDUNGSLOGIK (VERSION 2.0.6)
    ========================================================= */
 document.addEventListener("DOMContentLoaded", () => {
     const mods = window.StempeluhrModules || {};
@@ -45,7 +45,7 @@ document.addEventListener("DOMContentLoaded", () => {
     };
 
     const versionLabelEl = document.getElementById("app-version-label");
-    if (versionLabelEl) versionLabelEl.textContent = `Version ${typeof APP_VERSION !== "undefined" ? APP_VERSION : "2.0.5"}`;
+    if (versionLabelEl) versionLabelEl.textContent = `Version ${typeof APP_VERSION !== "undefined" ? APP_VERSION : "2.0.6"}`;
 
     const liveTimeEl = document.getElementById("live-clock-time");
     const liveDayEl = document.getElementById("live-clock-day");
@@ -137,7 +137,8 @@ document.addEventListener("DOMContentLoaded", () => {
         const hasSmoke = typeof saved.smokeCount === 'number' && saved.smokeCount > 0;
         const hasFinal = !!saved.dayFinalized;
         const hasNonFreeStatus = saved.status && saved.status !== 'free' && saved.status !== 'work';
-        return hasTimes || hasSmoke || hasFinal || hasNonFreeStatus;
+        const hasNote = typeof saved.note === 'string' && saved.note.trim() !== '';
+        return hasTimes || hasSmoke || hasFinal || hasNonFreeStatus || hasNote;
     }
 
     /* =========================================================
@@ -170,7 +171,7 @@ document.addEventListener("DOMContentLoaded", () => {
     function exportBackupJson() {
         const payload = {
             app: "Stempeluhr",
-            version: typeof APP_VERSION !== "undefined" ? APP_VERSION : "2.0.5",
+            version: typeof APP_VERSION !== "undefined" ? APP_VERSION : "2.0.6",
             exportedAt: new Date().toISOString(),
             storage: {}
         };
@@ -305,7 +306,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
     let appIconTheme = storageGet("appIconTheme") === "rose" ? "rose" : "blue";
 
-    const initialTodayData = getDayData(getTodayStr());
+    const initialTodayStr = getTodayStr();
+    const initialTodayData = getDayData(initialTodayStr);
+    const initialHolidayName = getHolidayName(initialTodayStr);
+    const initialDow = new Date().getDay();
+    let todayStatus = (initialTodayData && initialTodayData.status)
+        ? initialTodayData.status
+        : (initialHolidayName ? "holiday" : ((initialDow === 0 || initialDow === 6) ? "free" : "work"));
+    let todayNote = (initialTodayData && typeof initialTodayData.note === "string") ? initialTodayData.note : "";
     let todaySmokeCount = (initialTodayData && typeof initialTodayData.smokeCount === "number") ? initialTodayData.smokeCount : 0;
     let todayFinalized = !!(initialTodayData && initialTodayData.dayFinalized);
 
@@ -564,6 +572,15 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function getStampStatusInfo() {
+        if (todayStatus !== "work") {
+            const lbl = statusLabels[todayStatus] || "Frei";
+            const hol = getHolidayName(getTodayStr());
+            const detail = (todayStatus === "holiday" && hol)
+                ? `🎉 ${hol} · Soll wird gutgeschrieben`
+                : (todayStatus === "free" ? "Kein Arbeitstag / Gleitzeitabbau" : "Soll wird gutgeschrieben");
+            return { state: "neutral", cardLabel: `Tagesstatus: ${lbl}`, cardDetail: detail };
+        }
+
         const pS = getParsedStart();
         const pE = getParsedEnd();
         const lastSess = todaySessions.length > 0 ? todaySessions[todaySessions.length - 1] : null;
@@ -624,6 +641,24 @@ document.addEventListener("DOMContentLoaded", () => {
         return cleanNet + deduct45;
     }
 
+    function computeTodaySollTargetStr() {
+        const pS = getParsedStart();
+        const sollTotalSecs = (sollHours * 3600) + (sollMinutes * 60);
+        if (!pS || sollTotalSecs <= 0 || todayStatus !== "work") return "--:--";
+
+        const stH = parseInt(pS.h, 10);
+        const stM = parseInt(pS.m, 10) || 0;
+        const stS = (todaySessions.length > 0 && todaySessions[0].start) ? (parseInt(todaySessions[0].start.s, 10) || 0) : 0;
+        const { totalGapSecs } = getSessionMetrics(null);
+        const smokeSecs = getTodaySmokeSecs();
+
+        const requiredPresSecs = getRequiredPresenceSecs(sollTotalSecs, smokeSecs);
+        const startDate = new Date();
+        startDate.setHours(stH, stM, stS, 0);
+        const targetDate = new Date(startDate.getTime() + (requiredPresSecs + totalGapSecs) * 1000);
+        return `${format2(targetDate.getHours())}:${format2(targetDate.getMinutes())}`;
+    }
+
     function updateWelcomeSollWidget() {
         if (!welcomeSollWidget) return;
         if (!sollWidgetEnabled || !welcomeOverlay.classList.contains("active")) {
@@ -636,7 +671,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const pS = getParsedStart();
         const sollTotalSecs = (sollHours * 3600) + (sollMinutes * 60);
-        if (!modeMatches || !pS || sollTotalSecs <= 0 || todayFinalized) {
+        if (!modeMatches || !pS || sollTotalSecs <= 0 || todayFinalized || todayStatus !== "work") {
             welcomeSollWidget.style.display = "none";
             return;
         }
@@ -668,7 +703,7 @@ document.addEventListener("DOMContentLoaded", () => {
             || (pauseWatcherMode === "go" && welcomeActionMode === "go")
             || (pauseWatcherMode === "come" && welcomeActionMode === "come");
 
-        if (!modeMatches) {
+        if (!modeMatches || todayStatus !== "work") {
             welcomePauseWidget.style.display = "none";
             return;
         }
@@ -1002,7 +1037,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     /* =========================================================
-       VOLLBILD-ANSICHTEN: UHR / WOCHE / MENÜ
+       VOLLBILD-ANSICHTEN: TAG / WOCHE / MENÜ
        ========================================================= */
     const viewsStage = document.getElementById("views-stage");
     const viewClock = document.getElementById("view-clock");
@@ -1025,13 +1060,16 @@ document.addEventListener("DOMContentLoaded", () => {
         if (targetView === "week") {
             iconViewWeek.style.display = "none";
             iconViewClock.style.display = "block";
-            toggleViewBtn.title = "Uhr";
+            toggleViewBtn.title = "Tag";
             buildWeekView();
         } else {
             iconViewWeek.style.display = "block";
             iconViewClock.style.display = "none";
             toggleViewBtn.title = "Woche";
-            if (targetView === "clock") calculateAllTimes();
+            if (targetView === "clock") {
+                syncTodayStatusUI();
+                calculateAllTimes();
+            }
         }
     }
 
@@ -1121,10 +1159,15 @@ document.addEventListener("DOMContentLoaded", () => {
     const isSmokerCheck = document.getElementById("isSmokerCheck");
     const smokeMinutesInput = document.getElementById("smokeMinutesInput");
     const smokerMinsWrap = document.getElementById("smokerMinsWrap");
-    const smokeBar = document.getElementById("smoke-bar");
+    const todaySmokeBar = document.getElementById("today-smoke-bar");
     const smokeCountDisplay = document.getElementById("smoke-count-display");
+    const smokeDeductSub = document.getElementById("smoke-deduct-sub");
     const lightnessSlider = document.getElementById("lightnessSlider");
     const lightnessVal = document.getElementById("lightnessVal");
+
+    const todayWorkArea = document.getElementById("today-work-area");
+    const todayNonworkNote = document.getElementById("today-nonwork-note");
+    const todayNoteInput = document.getElementById("todayNoteInput");
 
     function populatePhraseSelect(selectEl, direction, currentVal) {
         if (!selectEl) return;
@@ -1164,6 +1207,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (lightnessVal) lightnessVal.textContent = appLightness;
     if (scribbleSizeSlider) scribbleSizeSlider.value = scribbleSizePct;
     if (scribbleSizeVal) scribbleSizeVal.textContent = scribbleSizePct;
+    if (todayNoteInput) todayNoteInput.value = todayNote;
 
     function persistAllSettings() {
         userName = userNameInput ? userNameInput.value.trim() : userName;
@@ -1229,7 +1273,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (window.applyAppIconTheme) window.applyAppIconTheme(appIconTheme);
         applyThemeColors(appHue, appLightness);
         applyKeyboardModeToInputs();
-        if (isSmoker) saveTodaySmokeData();
+        if (isSmoker) saveSessionsAndDay();
         updateSmokerUI();
         updateAccordionBadges();
         updateSettingsNavPreviews();
@@ -1415,8 +1459,9 @@ document.addEventListener("DOMContentLoaded", () => {
     function updateSmokerUI() {
         if (smokerMinsWrap && isSmokerCheck) smokerMinsWrap.style.opacity = isSmokerCheck.checked ? "1" : "0.45";
         if (smokeMinutesInput && isSmokerCheck) smokeMinutesInput.disabled = !isSmokerCheck.checked;
-        if (smokeBar) smokeBar.style.display = isSmoker ? "grid" : "none";
-        if (smokeCountDisplay) smokeCountDisplay.textContent = `${todaySmokeCount}× (-${todaySmokeCount * smokeMinutesPerBreak}m)`;
+        if (todaySmokeBar) todaySmokeBar.style.display = (isSmoker || todaySmokeCount > 0) ? "flex" : "none";
+        if (smokeCountDisplay) smokeCountDisplay.textContent = `${todaySmokeCount}×`;
+        if (smokeDeductSub) smokeDeductSub.textContent = `${todaySmokeCount * smokeMinutesPerBreak} Min Abzug (${smokeMinutesPerBreak}m/Gang)`;
     }
     if (isSmokerCheck) {
         isSmokerCheck.addEventListener("change", () => {
@@ -1426,32 +1471,106 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
-    function saveTodaySmokeData() {
-        const todayStr = getTodayStr();
-        const currentDay = getDayData(todayStr) || { status: 'work', startH: '', startM: '', endH: '', endM: '' };
-        currentDay.smokeCount = todaySmokeCount;
-        currentDay.smokeTotalMins = todaySmokeCount * smokeMinutesPerBreak;
-        currentDay.dayFinalized = todayFinalized;
-        saveDayData(todayStr, currentDay);
-    }
-
     on("btn-add-smoke", "click", () => {
-        pushUndoSnapshot();
         todaySmokeCount++;
         updateSmokerUI();
-        saveTodaySmokeData();
+        saveSessionsAndDay();
         calculateAllTimes();
     });
     on("btn-sub-smoke", "click", () => {
         if (todaySmokeCount > 0) {
-            pushUndoSnapshot();
             todaySmokeCount--;
             updateSmokerUI();
-            saveTodaySmokeData();
+            saveSessionsAndDay();
             calculateAllTimes();
         }
     });
 
+    /* TAGESSTATUS & NOTIZ AUF DER TAGESSEITE */
+    function syncTodayStatusUI() {
+        document.querySelectorAll("#today-status-chips .day-status-chip").forEach((chip) => {
+            chip.classList.toggle("selected", chip.getAttribute("data-status") === todayStatus);
+        });
+        if (todayWorkArea) todayWorkArea.style.display = todayStatus === "work" ? "block" : "none";
+        if (todayNonworkNote) todayNonworkNote.style.display = todayStatus === "work" ? "none" : "block";
+    }
+
+    document.querySelectorAll("#today-status-chips .day-status-chip").forEach((chip) => {
+        chip.addEventListener("click", () => {
+            closeCustomKeypad();
+            todayStatus = chip.getAttribute("data-status") || "work";
+            syncTodayStatusUI();
+            saveSessionsAndDay();
+            calculateAllTimes();
+            updateAmpelPill();
+        });
+    });
+
+    if (todayNoteInput) {
+        todayNoteInput.addEventListener("input", () => {
+            todayNote = todayNoteInput.value;
+            saveSessionsAndDay();
+        });
+    }
+
+    on("btn-today-add-block", "click", () => {
+        closeCustomKeypad();
+        todayStatus = "work";
+        syncTodayStatusUI();
+        if (todaySessions.length === 0) {
+            const pS = getParsedStart();
+            const pE = getParsedEnd();
+            if (pS) {
+                todaySessions.push({
+                    start: { h: pS.h, m: pS.m, s: "00" },
+                    end: pE ? { h: pE.h, m: pE.m, s: "00" } : { h: "12", m: "00", s: "00" }
+                });
+            } else {
+                todaySessions.push({
+                    start: { h: "07", m: "30", s: "00" },
+                    end: { h: "12", m: "00", s: "00" }
+                });
+            }
+        } else {
+            const last = todaySessions[todaySessions.length - 1];
+            if (!last.end || !last.end.h) {
+                last.end = { h: "12", m: "00", s: "00" };
+            }
+        }
+        todaySessions.push({
+            start: { h: "12", m: "30", s: "00" },
+            end: { h: "16", m: "00", s: "00" }
+        });
+        syncInputsFromSessions();
+        saveSessionsAndDay();
+        calculateAllTimes();
+    });
+
+    on("btn-reset-today", "click", () => {
+        if (!confirm("Alle Stempelungen, Blöcke und Pausen für heute zurücksetzen?")) return;
+        closeCustomKeypad();
+        const todayStr = getTodayStr();
+        const hol = getHolidayName(todayStr);
+        const dow = new Date().getDay();
+        todayStatus = hol ? "holiday" : ((dow === 0 || dow === 6) ? "free" : "work");
+        todaySessions = [];
+        todaySmokeCount = 0;
+        todayFinalized = false;
+        todayNote = "";
+        if (todayNoteInput) todayNoteInput.value = "";
+        storageRemove("savedTodaySessions");
+        storageRemove("day_" + todayStr);
+        syncTodayStatusUI();
+        updateSmokerUI();
+        syncInputsFromSessions();
+        renderSessionsBox();
+        welcomeActionMode = getLogicalNextMode();
+        syncActionButtonVisuals();
+        calculateAllTimes();
+        updateAmpelPill();
+    });
+
+    syncTodayStatusUI();
     updateSmokerUI();
     updateAccordionBadges();
     updateSettingsNavPreviews();
@@ -1771,12 +1890,12 @@ document.addEventListener("DOMContentLoaded", () => {
     registerKeypadInput(startTimePill, {
         mode: "hhmm", label: "Kommen (hh:mm)", nextEl: endTimePill,
         onCommit: (_, fin) => { if (fin) onManualTimeInputChange(); calculateAllTimes(); }
-    }, () => pushUndoSnapshot());
+    });
 
     registerKeypadInput(endTimePill, {
         mode: "hhmm", label: "Gehen (hh:mm)",
         onCommit: (_, fin) => { if (fin) onManualTimeInputChange(); calculateAllTimes(); }
-    }, () => pushUndoSnapshot());
+    });
 
     registerKeypadInput(sollHoursInput, { mode: "number", label: "Soll-Stunden (0–24)", min: 0, max: 24, step: 1, nextEl: sollMinutesInput, onCommit: () => persistAllSettings() });
     registerKeypadInput(sollMinutesInput, { mode: "number", label: "Soll-Minuten (0–59)", min: 0, max: 59, step: 5, onCommit: () => persistAllSettings() });
@@ -1895,7 +2014,6 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     });
 
-    const btnUndo = document.getElementById("btn-undo");
     const sessionsBox = document.getElementById("sessions-box");
     const sessionsList = document.getElementById("sessions-list");
     const sessionsPresSum = document.getElementById("sessions-pres-sum");
@@ -1903,36 +2021,12 @@ document.addEventListener("DOMContentLoaded", () => {
     const sessionsGapSum = document.getElementById("sessions-gap-sum");
 
     let todaySessions = [];
-    let undoStack = [];
-
-    const updateUndoButtonState = () => { if (btnUndo) btnUndo.disabled = undoStack.length === 0; };
-    function pushUndoSnapshot() {
-        undoStack.push({ sessions: JSON.parse(JSON.stringify(todaySessions)), smokeCount: todaySmokeCount, dayFinalized: todayFinalized });
-        if (undoStack.length > 20) undoStack.shift();
-        updateUndoButtonState();
-    }
-
-    if (btnUndo) {
-        btnUndo.addEventListener("click", () => {
-            if (undoStack.length === 0) return;
-            const prev = undoStack.pop();
-            todaySessions = prev.sessions || [];
-            todaySmokeCount = typeof prev.smokeCount === "number" ? prev.smokeCount : 0;
-            todayFinalized = !!prev.dayFinalized;
-            updateUndoButtonState();
-            updateSmokerUI();
-            saveTodaySmokeData();
-            syncInputsFromSessions();
-            saveSessionsAndDay();
-            calculateAllTimes();
-        });
-    }
 
     function timeObjToSecs(t) {
         if (!t || t.h === "" || isNaN(parseInt(t.h, 10))) return null;
         return (parseInt(t.h, 10) * 3600) + ((parseInt(t.m, 10) || 0) * 60) + (parseInt(t.s, 10) || 0);
     }
-    const formatTimeObjWithSecs = (t) => (!t || t.h === "") ? "--:--" : `${format2(parseInt(t.h, 10))}:${format2(parseInt(t.m, 10) || 0)}:${format2(parseInt(t.s, 10) || 0)}`;
+    const formatTimeObjShort = (t) => (!t || t.h === "") ? "--:--" : `${format2(parseInt(t.h, 10))}:${format2(parseInt(t.m, 10) || 0)}`;
     function getNowSecsOfDay() {
         const now = new Date();
         return (now.getHours() * 3600) + (now.getMinutes() * 60) + now.getSeconds();
@@ -1956,7 +2050,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function computePauseBoundaryTimes() {
         const pS = getParsedStart();
-        if (!pS) return { limit30Time: "", limit45Time: "" };
+        if (!pS) return { limit30Time: "", limit45Time: "", limit30Short: "--:--", limit45Short: "--:--" };
         const hours = parseInt(pS.h, 10);
         const minutes = parseInt(pS.m, 10) || 0;
         const seconds = (todaySessions.length > 0 && todaySessions[0].start) ? (parseInt(todaySessions[0].start.s, 10) || 0) : 0;
@@ -1965,14 +2059,22 @@ document.addEventListener("DOMContentLoaded", () => {
         startTime.setHours(hours, minutes, seconds, 0);
         const addS = (s) => new Date(startTime.getTime() + (s + totalGapSecs) * 1000);
         const formatT = (d) => `${format2(d.getHours())}:${format2(d.getMinutes())}:${format2(d.getSeconds())}`;
-        return { limit30Time: formatT(addS(6 * 3600 + 30 * 60)), limit45Time: formatT(addS(9 * 3600 + 45 * 60)) };
+        const formatShort = (d) => `${format2(d.getHours())}:${format2(d.getMinutes())}`;
+        const d30 = addS(6 * 3600 + 30 * 60);
+        const d45 = addS(9 * 3600 + 45 * 60);
+        return {
+            limit30Time: formatT(d30),
+            limit45Time: formatT(d45),
+            limit30Short: formatShort(d30),
+            limit45Short: formatShort(d45)
+        };
     }
 
     function checkPauseNotifications() {
         if (!pauseNotifyEnabled || !("Notification" in window) || Notification.permission !== "granted") return;
         const parsedS = getParsedStart();
         const parsedE = getParsedEnd();
-        if (!parsedS || parsedE) return;
+        if (!parsedS || parsedE || todayStatus !== "work") return;
 
         const stH = parseInt(parsedS.h, 10);
         const stM = parseInt(parsedS.m, 10) || 0;
@@ -2012,6 +2114,32 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
+    function openInlineSessionEditor(idx, field) {
+        const sess = todaySessions[idx];
+        if (!sess) return;
+        const proxyInp = document.createElement("input");
+        proxyInp.type = "text";
+        proxyInp.value = field === "start" ? formatTimeObjShort(sess.start) : (sess.end ? formatTimeObjShort(sess.end) : "");
+        if (proxyInp.value === "--:--") proxyInp.value = "";
+        openGlobalKeypad({
+            el: proxyInp,
+            mode: "hhmm",
+            label: `Block #${idx + 1} ${field === "start" ? "Kommen" : "Gehen"} (hh:mm)`,
+            onCommit: (inp, fin) => {
+                if (!fin) return;
+                const parsed = parseHhMmString(inp.value);
+                if (field === "start") {
+                    if (parsed) sess.start = { h: parsed.h, m: parsed.m, s: "00" };
+                } else {
+                    sess.end = parsed ? { h: parsed.h, m: parsed.m, s: "00" } : null;
+                }
+                syncInputsFromSessions();
+                saveSessionsAndDay();
+                calculateAllTimes();
+            }
+        });
+    }
+
     function renderSessionsBox() {
         if (!sessionsBox || !sessionsList) return;
         if (todaySessions.length <= 1) { sessionsBox.style.display = "none"; return; }
@@ -2025,14 +2153,31 @@ document.addEventListener("DOMContentLoaded", () => {
         todaySessions.forEach((sess, idx) => {
             const row = document.createElement("div");
             row.className = "session-item";
-            const endStr = sess.end ? formatTimeObjWithSecs(sess.end) : "läuft...";
-            row.innerHTML = `<span><strong>#${idx + 1}:</strong> ${formatTimeObjWithSecs(sess.start)} – ${endStr}</span><button type="button" class="session-del-btn" data-idx="${idx}" title="Block entfernen">×</button>`;
+            const startStr = formatTimeObjShort(sess.start);
+            const endStr = sess.end ? formatTimeObjShort(sess.end) : "läuft...";
+            row.innerHTML = `
+                <div class="session-item-times">
+                    <strong>#${idx + 1}:</strong>
+                    <button type="button" class="session-inline-pill" data-blk-idx="${idx}" data-blk-field="start">${startStr}</button>
+                    <span>–</span>
+                    <button type="button" class="session-inline-pill" data-blk-idx="${idx}" data-blk-field="end">${endStr}</button>
+                </div>
+                <button type="button" class="session-del-btn" data-idx="${idx}" title="Block entfernen">×</button>
+            `;
             sessionsList.appendChild(row);
+        });
+
+        sessionsList.querySelectorAll(".session-inline-pill").forEach(pillBtn => {
+            pillBtn.addEventListener("click", (e) => {
+                e.stopPropagation();
+                const idx = parseInt(pillBtn.getAttribute("data-blk-idx"), 10);
+                const field = pillBtn.getAttribute("data-blk-field");
+                openInlineSessionEditor(idx, field);
+            });
         });
 
         sessionsList.querySelectorAll(".session-del-btn").forEach(btn => {
             btn.addEventListener("click", (e) => {
-                pushUndoSnapshot();
                 todaySessions.splice(parseInt(e.target.getAttribute("data-idx"), 10), 1);
                 syncInputsFromSessions();
                 saveSessionsAndDay();
@@ -2064,7 +2209,10 @@ document.addEventListener("DOMContentLoaded", () => {
         else storageRemove("savedTodaySessions");
 
         const dow = new Date().getDay();
-        if (todaySessions.length === 0 && todaySmokeCount === 0 && !todayFinalized && (dow === 0 || dow === 6)) {
+        const isWeekend = (dow === 0 || dow === 6);
+        const cleanNote = (todayNote || "").trim();
+
+        if (todaySessions.length === 0 && todaySmokeCount === 0 && !todayFinalized && !cleanNote && isWeekend && todayStatus === "free") {
             storageRemove("day_" + todayStr);
             return;
         }
@@ -2072,15 +2220,18 @@ document.addEventListener("DOMContentLoaded", () => {
         const pS = getParsedStart();
         const pE = getParsedEnd();
         const { totalPresSecs } = getSessionMetrics(null);
-        let currentDay = getDayData(todayStr) || { status: 'work' };
-        if (todaySessions.length > 0 && currentDay.status === 'free') currentDay.status = 'work';
+        let currentDay = getDayData(todayStr) || { status: todayStatus };
+        currentDay.status = todayStatus;
         currentDay.startH = pS ? pS.h : '';
         currentDay.startM = pS ? pS.m : '';
         currentDay.endH = pE ? pE.h : '';
         currentDay.endM = pE ? pE.m : '';
         currentDay.sessions = todaySessions;
         currentDay.customPresSecs = totalPresSecs > 0 ? totalPresSecs : null;
+        currentDay.smokeCount = todaySmokeCount;
+        currentDay.smokeTotalMins = todaySmokeCount * smokeMinutesPerBreak;
         currentDay.dayFinalized = todayFinalized;
+        currentDay.note = cleanNote;
         saveDayData(todayStr, currentDay);
     }
 
@@ -2088,6 +2239,10 @@ document.addEventListener("DOMContentLoaded", () => {
         const pS = getParsedStart();
         const pE = getParsedEnd();
         if (!pS && !pE) { todaySessions = []; saveSessionsAndDay(); return; }
+        if (todayStatus !== "work") {
+            todayStatus = "work";
+            syncTodayStatusUI();
+        }
         const startObj = pS ? { h: pS.h, m: pS.m, s: "00" } : null;
         const endObj = pE ? { h: pE.h, m: pE.m, s: "00" } : null;
 
@@ -2120,7 +2275,8 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function triggerStampComeNow() {
-        pushUndoSnapshot();
+        todayStatus = "work";
+        syncTodayStatusUI();
         todayFinalized = false;
         const now = new Date();
         const tObj = { h: format2(now.getHours()), m: format2(now.getMinutes()), s: format2(now.getSeconds()) };
@@ -2146,7 +2302,6 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function triggerStampGoNow() {
-        pushUndoSnapshot();
         const now = new Date();
         const tObj = { h: format2(now.getHours()), m: format2(now.getMinutes()), s: format2(now.getSeconds()) };
         if (todaySessions.length === 0) todaySessions.push({ start: { h: "00", m: "00", s: "00" }, end: tObj });
@@ -2202,11 +2357,9 @@ document.addEventListener("DOMContentLoaded", () => {
         else if (orbGestureLock) { orbGestureLock = false; orbReleaseCooldownUntil = Date.now() + 150; }
     });
 
-    on("btn-now-start", "click", triggerStampComeNow);
-    on("btn-now-end", "click", triggerStampGoNow);
     if (btnWelcomeMenu) btnWelcomeMenu.addEventListener("click", closeWelcomeScreen);
 
-    const getTodaySmokeSecs = () => isSmoker ? todaySmokeCount * smokeMinutesPerBreak * 60 : 0;
+    const getTodaySmokeSecs = () => todaySmokeCount * smokeMinutesPerBreak * 60;
 
     function getDeductionDetails(totalPresSecs, smokeSecs) {
         let legalPauseSecs = 0;
@@ -2216,16 +2369,29 @@ document.addEventListener("DOMContentLoaded", () => {
         return { netSecs: Math.max(0, totalPresSecs - totalDeductSecs), totalDeductSecs };
     }
 
+    function updateTodayForecastCard() {
+        const sollTargetEl = document.getElementById("today-soll-target");
+        const pauseLimitsEl = document.getElementById("today-pause-limits");
+        if (!sollTargetEl || !pauseLimitsEl) return;
+
+        if (todayStatus !== "work" || !getParsedStart()) {
+            sollTargetEl.textContent = "--:--";
+            pauseLimitsEl.textContent = "--:-- / --:--";
+            return;
+        }
+        sollTargetEl.textContent = `${computeTodaySollTargetStr()} Uhr`;
+        const { limit30Short, limit45Short } = computePauseBoundaryTimes();
+        pauseLimitsEl.textContent = `${limit30Short} / ${limit45Short}`;
+    }
+
     function calculateAllTimes() {
         updateStampStatusUI();
         calculateWorkingTime();
+        updateTodayForecastCard();
         updateWelcomeWidgets();
     }
 
     function calculateWorkingTime() {
-        const pS = getParsedStart();
-        const pE = getParsedEnd();
-
         const labelDec = document.getElementById("label-decimal-time");
         const labelOver = document.getElementById("label-overtime");
         const decOutputEl = document.getElementById("output-decimal-time");
@@ -2233,6 +2399,26 @@ document.addEventListener("DOMContentLoaded", () => {
         const overOutputEl = document.getElementById("output-overtime");
 
         if (!labelDec || !labelOver || !decOutputEl || !pauseHintEl || !overOutputEl) return;
+
+        const dow = new Date().getDay();
+        const isWeekend = (dow === 0 || dow === 6);
+        const daySollSecs = isWeekend ? 0 : ((sollHours * 3600) + (sollMinutes * 60));
+
+        if (todayStatus !== "work") {
+            labelDec.textContent = "Gutschrift (h)";
+            labelOver.textContent = "+/-";
+            const creditedSecs = (todayStatus === "vacation" || todayStatus === "sick" || todayStatus === "holiday") ? daySollSecs : 0;
+            decOutputEl.textContent = (creditedSecs / 3600).toFixed(2);
+            pauseHintEl.style.display = "none";
+            const overSecs = creditedSecs - daySollSecs;
+            const sign = overSecs < 0 ? "-" : "+";
+            const aSecs = Math.abs(overSecs);
+            overOutputEl.textContent = `${sign}${format2(Math.floor(aSecs / 3600))}:${format2(Math.floor((aSecs % 3600) / 60))}`;
+            return;
+        }
+
+        const pS = getParsedStart();
+        const pE = getParsedEnd();
 
         if (!pS) {
             labelDec.textContent = "Dezimal (h)";
@@ -2283,7 +2469,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         const { netSecs, totalDeductSecs } = getDeductionDetails(totalPresSecs, getTodaySmokeSecs());
-        const overSecs = netSecs - ((sollHours * 3600) + (sollMinutes * 60));
+        const overSecs = netSecs - daySollSecs;
 
         const sign = overSecs < 0 ? "-" : "+";
         const aSecs = Math.abs(overSecs);
@@ -2297,7 +2483,10 @@ document.addEventListener("DOMContentLoaded", () => {
             } else pauseHintEl.style.display = "none";
         } else {
             decOutputEl.textContent = (netSecs / 3600).toFixed(2);
-            pauseHintEl.style.display = "none";
+            if (totalDeductSecs > 0) {
+                pauseHintEl.textContent = `inkl. -${Math.round(totalDeductSecs / 60)}m Pause`;
+                pauseHintEl.style.display = "block";
+            } else pauseHintEl.style.display = "none";
         }
     }
 
@@ -2631,10 +2820,15 @@ document.addEventListener("DOMContentLoaded", () => {
         const targetDate = editingDateStr;
         storageRemove("day_" + targetDate);
         if (targetDate === getTodayStr()) {
-            pushUndoSnapshot();
+            const hol = getHolidayName(targetDate);
+            const dow = new Date().getDay();
+            todayStatus = hol ? "holiday" : ((dow === 0 || dow === 6) ? "free" : "work");
             todaySessions = [];
             todaySmokeCount = 0;
             todayFinalized = false;
+            todayNote = "";
+            if (todayNoteInput) todayNoteInput.value = "";
+            syncTodayStatusUI();
             updateSmokerUI();
             syncInputsFromSessions();
             renderSessionsBox();
@@ -2673,10 +2867,11 @@ document.addEventListener("DOMContentLoaded", () => {
         else saveDayData(editingDateStr, editingDraft);
 
         if (editingDateStr === getTodayStr()) {
-            pushUndoSnapshot();
+            todayStatus = editingDraft.status || "work";
             todaySessions = JSON.parse(JSON.stringify(validSessions));
             todaySmokeCount = editingDraft.smokeCount || 0;
             todayFinalized = !!editingDraft.dayFinalized;
+            syncTodayStatusUI();
             updateSmokerUI();
             syncInputsFromSessions();
             renderSessionsBox();
@@ -2741,6 +2936,11 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!container) return;
         container.innerHTML = "";
 
+        if (viewWeek) {
+            viewWeek.classList.toggle("is-next-week", weekOffset > 0);
+            viewWeek.classList.toggle("is-prev-week", weekOffset < 0);
+        }
+
         const todayStr = getTodayStr();
         const refDate = new Date();
         refDate.setHours(12, 0, 0, 0);
@@ -2785,6 +2985,7 @@ document.addEventListener("DOMContentLoaded", () => {
             const smokeSub = (saved.smokeCount && saved.smokeCount > 0) ? ` · 🚬${saved.smokeCount}` : '';
             const splitSub = (saved.sessions && saved.sessions.length > 1) ? ` · ⏸️${saved.sessions.length}` : '';
             const finalSub = saved.dayFinalized ? ` · ✓` : '';
+            const noteSub = (saved.note && saved.note.trim() !== '') ? ` · 📝` : '';
 
             let middleHtml = "";
             if (saved.status === 'work') {
@@ -2799,7 +3000,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 middleHtml = `<div class="day-status-note">Soll gutgeschrieben</div>`;
             } else middleHtml = `<div class="day-status-note">${(isSaturday || isSunday) ? 'Wochenende (frei)' : 'Gleitzeitabbau'}</div>`;
 
-            row.innerHTML = `<div class="day-label"><strong>${dayShort[i]}</strong><span>${dateShort}${smokeSub}${splitSub}${finalSub}</span></div>${middleHtml}<div class="status-badge-pill" data-status="${saved.status}">${statusLabels[saved.status] || 'Arbeit'}</div>`;
+            row.innerHTML = `<div class="day-label"><strong>${dayShort[i]}</strong><span>${dateShort}${smokeSub}${splitSub}${finalSub}${noteSub}</span></div>${middleHtml}<div class="status-badge-pill" data-status="${saved.status}">${statusLabels[saved.status] || 'Arbeit'}</div>`;
             row.addEventListener("click", () => openDayEditor(dateStr, `${dayFullNames[i]}, ${dateShort}${currDate.getFullYear()}`, isSaturday ? 'work' : defaultStatus));
             container.appendChild(row);
 
@@ -2903,10 +3104,11 @@ document.addEventListener("DOMContentLoaded", () => {
                 todaySessions = parsed.sessions;
                 syncInputsFromSessions();
                 renderSessionsBox();
-                calculateAllTimes();
             } else storageRemove("savedTodaySessions");
         }
     } catch (e) { storageRemove("savedTodaySessions"); }
+
+    calculateAllTimes();
 
     welcomeActionMode = getLogicalNextMode();
     syncActionButtonVisuals();
@@ -2938,11 +3140,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const pS = getParsedStart();
         const pE = getParsedEnd();
-        if (pS && !pE && !todayFinalized) {
+        if (pS && !pE && !todayFinalized && todayStatus === "work") {
             checkPauseNotifications();
             updateWelcomeWidgets();
             if (viewClock && viewClock.classList.contains("active")) {
                 calculateWorkingTime();
+                updateTodayForecastCard();
                 if (todaySessions.length > 1 && sessionsPresSum) {
                     const { totalPresSecs } = getSessionMetrics(getNowSecsOfDay());
                     sessionsPresSum.textContent = `Anwesenheit: ${format2(Math.floor(totalPresSecs / 3600))}:${format2(Math.floor((totalPresSecs % 3600) / 60))} h`;
