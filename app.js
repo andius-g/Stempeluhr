@@ -44,6 +44,26 @@ document.addEventListener("DOMContentLoaded", () => {
         return `${now.getFullYear()}-${format2(now.getMonth() + 1)}-${format2(now.getDate())}`;
     };
 
+    const isAppleTouchDevice = () => {
+        const ua = navigator.userAgent || "";
+        return /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    };
+
+    function triggerSubtleFeedback(el, strength = "light") {
+        if ("vibrate" in navigator) {
+            try {
+                navigator.vibrate(strength === "medium" ? 11 : 4);
+            } catch (e) {}
+        }
+        if (el && el.classList) {
+            el.classList.remove("input-subtle-pulse", "is-pulsed");
+            void el.offsetWidth;
+            const cls = strength === "medium" ? "is-pulsed" : "input-subtle-pulse";
+            el.classList.add(cls);
+            setTimeout(() => el.classList.remove(cls), 160);
+        }
+    }
+
     const versionLabelEl = document.getElementById("app-version-label");
     if (versionLabelEl) versionLabelEl.textContent = `Version ${typeof APP_VERSION !== "undefined" ? APP_VERSION : "2.0.6"}`;
 
@@ -554,24 +574,58 @@ document.addEventListener("DOMContentLoaded", () => {
         return `${format2(hh)}:${format2(mm)}:${format2(ss)}`;
     }
 
+    function getLastFilledSession() {
+        for (let i = todaySessions.length - 1; i >= 0; i--) {
+            const b = todaySessions[i];
+            if ((b.start && b.start.h !== "") || (b.end && b.end.h !== "")) return b;
+        }
+        return null;
+    }
+
+    function getFirstFilledStart() {
+        for (let i = 0; i < todaySessions.length; i++) {
+            const b = todaySessions[i];
+            if (b.start && b.start.h !== "") {
+                return {
+                    h: format2(parseInt(b.start.h, 10) || 0),
+                    m: format2(parseInt(b.start.m, 10) || 0),
+                    s: format2(parseInt(b.start.s, 10) || 0)
+                };
+            }
+        }
+        return null;
+    }
+
+    function getLastFilledEnd() {
+        const last = getLastFilledSession();
+        if (last && last.end && last.end.h !== "") {
+            return {
+                h: format2(parseInt(last.end.h, 10) || 0),
+                m: format2(parseInt(last.end.m, 10) || 0),
+                s: format2(parseInt(last.end.s, 10) || 0)
+            };
+        }
+        return null;
+    }
+
     function getLogicalNextMode() {
-        const lastSess = todaySessions.length > 0 ? todaySessions[todaySessions.length - 1] : null;
-        if (lastSess && lastSess.start && (!lastSess.end || !lastSess.end.h)) return "go";
+        const lastSess = getLastFilledSession();
+        if (lastSess && lastSess.start && lastSess.start.h !== "" && (!lastSess.end || !lastSess.end.h)) return "go";
         return "come";
     }
 
     function getStampStatusInfo() {
-        const pS = getParsedStart();
-        const pE = getParsedEnd();
-        const lastSess = todaySessions.length > 0 ? todaySessions[todaySessions.length - 1] : null;
-        const hasOpenSession = (lastSess && lastSess.start && (!lastSess.end || !lastSess.end.h)) || (pS && !pE);
+        const pS = getFirstFilledStart();
+        const pE = getLastFilledEnd();
+        const lastSess = getLastFilledSession();
+        const hasOpenSession = !!(lastSess && lastSess.start && lastSess.start.h !== "" && (!lastSess.end || !lastSess.end.h));
 
         if (todayFinalized && !hasOpenSession) {
             return { state: "final", cardLabel: "Feierabend", cardDetail: pE ? `${pE.h}:${pE.m}` : "" };
         }
 
         if (hasOpenSession) {
-            const sinceStr = pS ? `${pS.h}:${pS.m}` : (lastSess && lastSess.start ? `${format2(parseInt(lastSess.start.h, 10) || 0)}:${format2(parseInt(lastSess.start.m, 10) || 0)}` : "");
+            const sinceStr = lastSess.start ? `${format2(parseInt(lastSess.start.h, 10) || 0)}:${format2(parseInt(lastSess.start.m, 10) || 0)}` : "";
             return { state: "in", cardLabel: "Eingestempelt", cardDetail: sinceStr ? `seit ${sinceStr}` : "" };
         }
 
@@ -642,7 +696,7 @@ document.addEventListener("DOMContentLoaded", () => {
             || (sollWidgetMode === "go" && welcomeActionMode === "go")
             || (sollWidgetMode === "come" && welcomeActionMode === "come");
 
-        const pS = getParsedStart();
+        const pS = getFirstFilledStart();
         const sollTotalSecs = (sollHours * 3600) + (sollMinutes * 60);
         if (!modeMatches || !pS || sollTotalSecs <= 0 || todayFinalized) {
             welcomeSollWidget.style.display = "none";
@@ -651,7 +705,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const stH = parseInt(pS.h, 10);
         const stM = parseInt(pS.m, 10) || 0;
-        const stS = (todaySessions.length > 0 && todaySessions[0].start) ? (parseInt(todaySessions[0].start.s, 10) || 0) : 0;
+        const stS = parseInt(pS.s, 10) || 0;
         const { totalGapSecs } = getSessionMetrics(null);
         const smokeSecs = getTodaySmokeSecs();
 
@@ -680,16 +734,17 @@ document.addEventListener("DOMContentLoaded", () => {
             welcomePauseWidget.style.display = "none";
             return;
         }
-        const pS = getParsedStart();
-        const pE = getParsedEnd();
-        if (!pS || pE) {
+        const pS = getFirstFilledStart();
+        const lastSess = getLastFilledSession();
+        const isOpen = !!(lastSess && lastSess.start && (!lastSess.end || !lastSess.end.h));
+        if (!pS || !isOpen) {
             welcomePauseWidget.style.display = "none";
             return;
         }
 
         const stH = parseInt(pS.h, 10);
         const stM = parseInt(pS.m, 10) || 0;
-        const stS = (todaySessions.length > 0 && todaySessions[0].start) ? (parseInt(todaySessions[0].start.s, 10) || 0) : 0;
+        const stS = parseInt(pS.s, 10) || 0;
         const startSecs = (stH * 3600) + (stM * 60) + stS;
         const nowSecs = getNowSecsOfDay();
         if (nowSecs < startSecs) {
@@ -697,12 +752,8 @@ document.addEventListener("DOMContentLoaded", () => {
             return;
         }
 
-        const { totalGapSecs } = getSessionMetrics(null);
-        let totalPresSecs = nowSecs - startSecs;
-        if (todaySessions.length > 1) {
-            const metrics = getSessionMetrics(nowSecs);
-            if (metrics.totalPresSecs > 0) totalPresSecs = metrics.totalPresSecs;
-        }
+        const { totalGapSecs, totalPresSecs } = getSessionMetrics(nowSecs);
+        const presVal = totalPresSecs > 0 ? totalPresSecs : (nowSecs - startSecs);
 
         const startDate = new Date();
         startDate.setHours(stH, stM, stS, 0);
@@ -715,15 +766,15 @@ document.addEventListener("DOMContentLoaded", () => {
         const start45PhaseSecs  = 6 * 3600 + 30 * 60;
         const limit45TargetSecs = 9 * 3600 + 44 * 60 + 59;
 
-        if (totalPresSecs <= limit30TargetSecs) {
-            const remainingSecs = limit30TargetSecs - totalPresSecs;
+        if (presVal <= limit30TargetSecs) {
+            const remainingSecs = limit30TargetSecs - presVal;
             welcomePauseWidget.classList.remove("is-warner-45");
             wpwBadge.textContent = "30-Min-Grenze";
             wpwLimitTime.textContent = `bis ${addClock(limit30TargetSecs)}`;
             wpwCountdown.textContent = formatSecsToHhMmSs(remainingSecs);
             welcomePauseWidget.style.display = "flex";
-        } else if (totalPresSecs >= start45PhaseSecs && totalPresSecs <= limit45TargetSecs) {
-            const remainingSecs = limit45TargetSecs - totalPresSecs;
+        } else if (presVal >= start45PhaseSecs && presVal <= limit45TargetSecs) {
+            const remainingSecs = limit45TargetSecs - presVal;
             welcomePauseWidget.classList.add("is-warner-45");
             wpwBadge.textContent = "45er-Warner";
             wpwLimitTime.textContent = `bis ${addClock(limit45TargetSecs)}`;
@@ -1025,7 +1076,10 @@ document.addEventListener("DOMContentLoaded", () => {
             iconViewWeek.style.display = "block";
             iconViewClock.style.display = "none";
             toggleViewBtn.title = "Woche";
-            if (targetView === "clock") calculateAllTimes();
+            if (targetView === "clock") {
+                renderClockBlocks();
+                calculateAllTimes();
+            }
         }
     }
 
@@ -1053,8 +1107,16 @@ document.addEventListener("DOMContentLoaded", () => {
         buildWeekView();
     }
 
-    on("btn-prev-week", "click", (e) => { e.stopPropagation(); changeWeek(-1); });
-    on("btn-next-week", "click", (e) => { e.stopPropagation(); changeWeek(1); });
+    const btnPrevWeek = on("btn-prev-week", "click", (e) => {
+        e.stopPropagation();
+        triggerSubtleFeedback(btnPrevWeek, "medium");
+        changeWeek(-1);
+    });
+    const btnNextWeek = on("btn-next-week", "click", (e) => {
+        e.stopPropagation();
+        triggerSubtleFeedback(btnNextWeek, "medium");
+        changeWeek(1);
+    });
     on("week-kw-badge", "click", (e) => { e.stopPropagation(); jumpToCurrentWeek(); });
     if (weekDatePicker) weekDatePicker.addEventListener("change", () => jumpToDateStr(weekDatePicker.value));
 
@@ -1070,7 +1132,12 @@ document.addEventListener("DOMContentLoaded", () => {
         kwMergedSwipebar.addEventListener("touchend", (e) => {
             if (e.changedTouches.length !== 1) return;
             const dx = e.changedTouches[0].clientX - kwBarStartX;
-            if (Math.abs(dx) > 36) { e.preventDefault(); e.stopPropagation(); changeWeek(dx < 0 ? 1 : -1); }
+            if (Math.abs(dx) > 36) {
+                e.preventDefault();
+                e.stopPropagation();
+                triggerSubtleFeedback(dx < 0 ? btnNextWeek : btnPrevWeek, "medium");
+                changeWeek(dx < 0 ? 1 : -1);
+            }
         });
         kwMergedSwipebar.addEventListener("click", (e) => {
             if (kwBarDidSwipe) { e.preventDefault(); e.stopPropagation(); kwBarDidSwipe = false; }
@@ -1585,12 +1652,8 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     /* =========================================================
-       GLOBALE ZAHLENTASTATUR-ENGINE
+       ECHTE UHRZEITEN & ZAHLENTASTATUR-ENGINE (IOS-STABIL)
        ========================================================= */
-    const startTimePill = document.getElementById("startTimePill");
-    const endTimePill = document.getElementById("endTimePill");
-    const pillStartWrap = document.getElementById("pill-start");
-    const pillEndWrap = document.getElementById("pill-end");
     const keypadSheet = document.getElementById("custom-keypad-sheet");
     const keypadTargetBadge = document.getElementById("keypad-target-badge");
 
@@ -1599,11 +1662,27 @@ document.addEventListener("DOMContentLoaded", () => {
     let lastKeypadOpenTime = 0;
     const boundKeypadInputs = new Set();
 
+    function syncKeypadViewportGeometry() {
+        if (!keypadSheet || !keypadSheet.classList.contains("active")) return;
+        if (window.visualViewport) {
+            const vv = window.visualViewport;
+            const bottomOffset = Math.max(0, window.innerHeight - (vv.offsetTop + vv.height));
+            keypadSheet.style.bottom = `${Math.round(bottomOffset)}px`;
+        } else {
+            keypadSheet.style.bottom = "0px";
+        }
+    }
+
+    if (window.visualViewport) {
+        window.visualViewport.addEventListener("resize", syncKeypadViewportGeometry);
+        window.visualViewport.addEventListener("scroll", syncKeypadViewportGeometry);
+    }
+
     function applyKeyboardModeToInputs() {
         const useSystem = keyboardMode === "system";
         if (useSystem) closeCustomKeypad();
         boundKeypadInputs.forEach((el) => {
-            if (!el) return;
+            if (!el || !document.body.contains(el)) return;
             const opts = el._kpOpts || {};
             if (useSystem) {
                 el.removeAttribute("readonly");
@@ -1628,16 +1707,19 @@ document.addEventListener("DOMContentLoaded", () => {
         return `${clean.slice(0, 2)}:${clean.slice(2, 4)}`;
     }
 
+    function isValidRealClockParts(h, m) {
+        return Number.isInteger(h) && Number.isInteger(m) && h >= 0 && h <= 23 && m >= 0 && m <= 59;
+    }
+
     function finalizeHhMmDigits(digits) {
-        const clean = digits.replace(/\D/g, "").slice(0, 4);
+        const clean = String(digits || "").replace(/\D/g, "").slice(0, 4);
         if (!clean) return "";
         let h = 0, m = 0;
-        if (clean.length === 1) { h = parseInt(clean, 10) || 0; m = 0; }
-        else if (clean.length === 2) { h = parseInt(clean, 10) || 0; m = 0; }
-        else if (clean.length === 3) { h = parseInt(clean.slice(0, 2), 10) || 0; m = (parseInt(clean[2], 10) || 0) * 10; }
-        else { h = parseInt(clean.slice(0, 2), 10) || 0; m = parseInt(clean.slice(2, 4), 10) || 0; }
-        h = Math.min(23, Math.max(0, h));
-        m = Math.min(59, Math.max(0, m));
+        if (clean.length === 1) { h = parseInt(clean, 10); m = 0; }
+        else if (clean.length === 2) { h = parseInt(clean, 10); m = 0; }
+        else if (clean.length === 3) { h = parseInt(clean.slice(0, 2), 10); m = parseInt(clean[2], 10) * 10; }
+        else { h = parseInt(clean.slice(0, 2), 10); m = parseInt(clean.slice(2, 4), 10); }
+        if (!isValidRealClockParts(h, m)) return null;
         return `${format2(h)}:${format2(m)}`;
     }
 
@@ -1647,8 +1729,9 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!trimmed || trimmed.includes("_")) return null;
         const colonMatch = trimmed.match(/^(\d{1,2})\s*[:.,]\s*(\d{1,2})$/);
         if (colonMatch) {
-            const h = Math.min(23, Math.max(0, parseInt(colonMatch[1], 10) || 0));
-            const m = Math.min(59, Math.max(0, parseInt(colonMatch[2], 10) || 0));
+            const h = parseInt(colonMatch[1], 10);
+            const m = parseInt(colonMatch[2], 10);
+            if (!isValidRealClockParts(h, m)) return null;
             return { h: format2(h), m: format2(m) };
         }
         const digitsOnly = trimmed.replace(/\D/g, "");
@@ -1659,12 +1742,16 @@ document.addEventListener("DOMContentLoaded", () => {
         return { h: hh, m: mm };
     }
 
-    function getParsedStart() { return (startTimePill && startTimePill.value.trim() !== "") ? parseHhMmString(startTimePill.value) : null; }
-    function getParsedEnd() { return (endTimePill && endTimePill.value.trim() !== "") ? parseHhMmString(endTimePill.value) : null; }
+    function isEndAfterStart(startObj, endObj) {
+        if (!startObj || !endObj) return true;
+        const sSecs = timeObjToSecs(startObj);
+        const eSecs = timeObjToSecs(endObj);
+        if (sSecs === null || eSecs === null) return true;
+        return eSecs > sSecs;
+    }
 
     function clearAllKeypadHighlights() {
-        if (pillStartWrap) pillStartWrap.classList.remove("is-active");
-        if (pillEndWrap) pillEndWrap.classList.remove("is-active");
+        document.querySelectorAll(".kg-pill.is-active").forEach(el => el.classList.remove("is-active"));
         document.querySelectorAll(".keypad-bound-input.kp-focused").forEach(el => el.classList.remove("kp-focused"));
     }
 
@@ -1695,26 +1782,37 @@ document.addEventListener("DOMContentLoaded", () => {
         } else kpState.buffer = (kpState.el.value || "").trim();
 
         if (keypadTargetBadge) keypadTargetBadge.textContent = kpState.label;
-        if (kpState.el === startTimePill && pillStartWrap) pillStartWrap.classList.add("is-active");
-        else if (kpState.el === endTimePill && pillEndWrap) pillEndWrap.classList.add("is-active");
+        const parentPill = kpState.el.closest(".kg-pill");
+        if (parentPill) parentPill.classList.add("is-active");
         else kpState.el.classList.add("kp-focused");
 
+        if (window.scrollY !== 0 || document.documentElement.scrollTop !== 0) {
+            window.scrollTo(0, 0);
+        }
         keypadSheet.classList.add("active");
+        syncKeypadViewportGeometry();
     }
 
     function closeCustomKeypad() {
         if (kpState) {
             const closingState = kpState;
             if (closingState.mode === "hhmm" && closingState.buffer) {
-                closingState.el.value = finalizeHhMmDigits(closingState.buffer);
+                const fin = finalizeHhMmDigits(closingState.buffer);
+                closingState.el.value = fin !== null ? fin : "";
             }
             kpState = null;
             clearAllKeypadHighlights();
-            if (keypadSheet) keypadSheet.classList.remove("active");
+            if (keypadSheet) {
+                keypadSheet.classList.remove("active");
+                keypadSheet.style.bottom = "0px";
+            }
             if (closingState.onCommit) closingState.onCommit(closingState.el, true);
         } else {
             clearAllKeypadHighlights();
-            if (keypadSheet) keypadSheet.classList.remove("active");
+            if (keypadSheet) {
+                keypadSheet.classList.remove("active");
+                keypadSheet.style.bottom = "0px";
+            }
         }
     }
 
@@ -1726,10 +1824,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
         let lastFire = 0;
         el.addEventListener("pointerdown", (e) => {
-            if (keyboardMode === "system" || el.disabled) return;
+            if (el.disabled) return;
+            triggerSubtleFeedback(el.closest(".kg-pill") || el, "light");
+            if (keyboardMode === "system") return;
             e.stopPropagation();
             const now = Date.now();
-            if (now - lastFire < 180) return;
+            if (now - lastFire < 220) return;
             lastFire = now;
             if (beforeOpen) beforeOpen();
             openGlobalKeypad({ el, ...opts });
@@ -1740,33 +1840,28 @@ document.addEventListener("DOMContentLoaded", () => {
         });
         el.addEventListener("focus", () => {
             if (keyboardMode !== "system") return;
-            setTimeout(() => {
-                try {
-                    if (typeof el.select === "function") el.select();
-                    else if (typeof el.setSelectionRange === "function") el.setSelectionRange(0, el.value.length);
-                } catch (e) {}
-            }, 0);
+            triggerSubtleFeedback(el.closest(".kg-pill") || el, "light");
+            if (!isAppleTouchDevice()) {
+                setTimeout(() => {
+                    try {
+                        if (typeof el.select === "function") el.select();
+                    } catch (e) {}
+                }, 0);
+            }
         });
         el.addEventListener("input", () => { if (keyboardMode === "system" && opts.onCommit) opts.onCommit(el, false); });
         el.addEventListener("change", () => { if (keyboardMode === "system" && opts.onCommit) opts.onCommit(el, true); });
         el.addEventListener("blur", () => {
             if (keyboardMode !== "system") return;
-            if (opts.mode === "hhmm" && el.value.trim()) el.value = finalizeHhMmDigits(el.value);
+            if (opts.mode === "hhmm" && el.value.trim()) {
+                const fin = finalizeHhMmDigits(el.value);
+                el.value = fin !== null ? fin : "";
+            }
             if (opts.onCommit) opts.onCommit(el, true);
         });
 
         applyKeyboardModeToInputs();
     }
-
-    registerKeypadInput(startTimePill, {
-        mode: "hhmm", label: "Kommen (hh:mm)", nextEl: endTimePill,
-        onCommit: (_, fin) => { if (fin) onManualTimeInputChange(); calculateAllTimes(); }
-    });
-
-    registerKeypadInput(endTimePill, {
-        mode: "hhmm", label: "Gehen (hh:mm)",
-        onCommit: (_, fin) => { if (fin) onManualTimeInputChange(); calculateAllTimes(); }
-    });
 
     registerKeypadInput(sollHoursInput, { mode: "number", label: "Soll-Stunden (0–24)", min: 0, max: 24, step: 1, nextEl: sollMinutesInput, onCommit: () => persistAllSettings() });
     registerKeypadInput(sollMinutesInput, { mode: "number", label: "Soll-Minuten (0–59)", min: 0, max: 59, step: 5, onCommit: () => persistAllSettings() });
@@ -1782,7 +1877,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function openNextBoundInput(nextTarget) {
         if (!nextTarget || nextTarget.disabled) return;
-        if (keyboardMode === "system") { if (typeof nextTarget.focus === "function") nextTarget.focus(); return; }
+        if (keyboardMode === "system") {
+            if (!isAppleTouchDevice() && typeof nextTarget.focus === "function") nextTarget.focus();
+            return;
+        }
         if (nextTarget._kpOpts) openGlobalKeypad({ el: nextTarget, ...nextTarget._kpOpts });
     }
 
@@ -1793,8 +1891,20 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (st.mode === "hhmm") {
             if (/^[0-9]$/.test(action)) {
-                if (st.fresh || st.buffer.length >= 4) { st.buffer = action; st.fresh = false; }
-                else st.buffer += action;
+                const candidate = (st.fresh || st.buffer.length >= 4) ? action : (st.buffer + action);
+                if (candidate.length === 1 && parseInt(candidate, 10) > 2) {
+                    st.buffer = "0" + candidate;
+                    st.fresh = false;
+                } else if (candidate.length === 2 && parseInt(candidate, 10) > 23) {
+                    return;
+                } else if (candidate.length === 3 && parseInt(candidate[2], 10) > 5) {
+                    return;
+                } else if (candidate.length === 4 && finalizeHhMmDigits(candidate) === null) {
+                    return;
+                } else {
+                    st.buffer = candidate;
+                    st.fresh = false;
+                }
                 el.value = formatLiveHhMmDigits(st.buffer);
                 if (st.onCommit) st.onCommit(el, false);
             } else if (action === "del") {
@@ -1813,7 +1923,10 @@ document.addEventListener("DOMContentLoaded", () => {
                 el.value = `${nh}:${nm}`;
                 if (st.onCommit) st.onCommit(el, false);
             } else if (action === "enter") {
-                if (st.buffer) el.value = finalizeHhMmDigits(st.buffer);
+                if (st.buffer) {
+                    const fin = finalizeHhMmDigits(st.buffer);
+                    el.value = fin !== null ? fin : "";
+                }
                 const nextTarget = st.nextEl;
                 closeCustomKeypad();
                 openNextBoundInput(nextTarget);
@@ -1865,6 +1978,7 @@ document.addEventListener("DOMContentLoaded", () => {
         keypadSheet.querySelectorAll(".kp-key").forEach((keyBtn) => {
             keyBtn.addEventListener("pointerdown", (e) => {
                 e.stopPropagation();
+                triggerSubtleFeedback(keyBtn, "light");
             });
             keyBtn.addEventListener("click", (e) => {
                 e.stopPropagation();
@@ -1878,17 +1992,27 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     document.addEventListener("pointerdown", (e) => {
+        const inp = e.target.closest("input, select");
+        if (inp && !inp.disabled && !inp.classList.contains("keypad-bound-input")) {
+            triggerSubtleFeedback(inp, "light");
+        }
+
         if (!keypadSheet || !keypadSheet.classList.contains("active")) return;
-        if (Date.now() - lastKeypadOpenTime < 300) return;
-        if (!e.target.closest("#custom-keypad-sheet") && !e.target.closest(".keypad-bound-input") && !e.target.closest("#pill-start") && !e.target.closest("#pill-end")) {
+        if (Date.now() - lastKeypadOpenTime < 450) return;
+        const path = typeof e.composedPath === "function" ? e.composedPath() : [];
+        const insideSheet = path.includes(keypadSheet) || !!e.target.closest("#custom-keypad-sheet");
+        const insideInput = !!e.target.closest(".keypad-bound-input") || !!e.target.closest(".kg-pill");
+        if (!insideSheet && !insideInput) {
             closeCustomKeypad();
         }
-    });
+    }, { passive: true });
 
-    const sessionsBox = document.getElementById("sessions-box");
-    const sessionsList = document.getElementById("sessions-list");
-    const sessionsPresSum = document.getElementById("sessions-pres-sum");
-    const sessionsBreakInfo = document.getElementById("sessions-break-info");
+    /* =========================================================
+       TAGESANSICHT: MEHRERE K / G-BLÖCKE & BERECHNUNG
+       ========================================================= */
+    const clockBlocksStack = document.getElementById("clock-blocks-stack");
+    const clockValidationHint = document.getElementById("clock-validation-hint");
+    const sessionsBreakBar = document.getElementById("sessions-break-bar");
     const sessionsGapSum = document.getElementById("sessions-gap-sum");
 
     let todaySessions = [];
@@ -1897,7 +2021,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!t || t.h === "" || isNaN(parseInt(t.h, 10))) return null;
         return (parseInt(t.h, 10) * 3600) + ((parseInt(t.m, 10) || 0) * 60) + (parseInt(t.s, 10) || 0);
     }
-    const formatTimeObjWithSecs = (t) => (!t || t.h === "") ? "--:--" : `${format2(parseInt(t.h, 10))}:${format2(parseInt(t.m, 10) || 0)}:${format2(parseInt(t.s, 10) || 0)}`;
+
     function getNowSecsOfDay() {
         const now = new Date();
         return (now.getHours() * 3600) + (now.getMinutes() * 60) + now.getSeconds();
@@ -1905,14 +2029,22 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function getSessionMetricsFromList(sessionsArr, liveEndSecs = null) {
         let totalPresSecs = 0, totalGapSecs = 0;
+        let prevValidEndSecs = null;
         for (let i = 0; i < sessionsArr.length; i++) {
             const sSecs = timeObjToSecs(sessionsArr[i].start);
             let eSecs = timeObjToSecs(sessionsArr[i].end);
-            if (eSecs === null && liveEndSecs !== null && i === sessionsArr.length - 1) eSecs = liveEndSecs;
-            if (sSecs !== null && eSecs !== null && eSecs > sSecs) totalPresSecs += (eSecs - sSecs);
-            if (i > 0) {
-                const prevEndSecs = timeObjToSecs(sessionsArr[i - 1].end);
-                if (prevEndSecs !== null && sSecs !== null && sSecs > prevEndSecs) totalGapSecs += (sSecs - prevEndSecs);
+            const hasExplicitEnd = eSecs !== null;
+            if (!hasExplicitEnd && liveEndSecs !== null && i === sessionsArr.length - 1 && sSecs !== null) {
+                eSecs = liveEndSecs;
+            }
+            if (sSecs !== null && eSecs !== null) {
+                if (eSecs > sSecs) {
+                    totalPresSecs += (eSecs - sSecs);
+                    if (prevValidEndSecs !== null && sSecs > prevValidEndSecs) {
+                        totalGapSecs += (sSecs - prevValidEndSecs);
+                    }
+                    prevValidEndSecs = eSecs;
+                }
             }
         }
         return { totalPresSecs, totalGapSecs };
@@ -1920,11 +2052,11 @@ document.addEventListener("DOMContentLoaded", () => {
     const getSessionMetrics = (liveEndSecs = null) => getSessionMetricsFromList(todaySessions, liveEndSecs);
 
     function computePauseBoundaryTimes() {
-        const pS = getParsedStart();
+        const pS = getFirstFilledStart();
         if (!pS) return { limit30Time: "", limit45Time: "" };
         const hours = parseInt(pS.h, 10);
         const minutes = parseInt(pS.m, 10) || 0;
-        const seconds = (todaySessions.length > 0 && todaySessions[0].start) ? (parseInt(todaySessions[0].start.s, 10) || 0) : 0;
+        const seconds = parseInt(pS.s, 10) || 0;
         const { totalGapSecs } = getSessionMetrics(null);
         const startTime = new Date();
         startTime.setHours(hours, minutes, seconds, 0);
@@ -1935,22 +2067,20 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function checkPauseNotifications() {
         if (!pauseNotifyEnabled || !("Notification" in window) || Notification.permission !== "granted") return;
-        const parsedS = getParsedStart();
-        const parsedE = getParsedEnd();
-        if (!parsedS || parsedE) return;
+        const pS = getFirstFilledStart();
+        const lastSess = getLastFilledSession();
+        const isOpen = !!(lastSess && lastSess.start && (!lastSess.end || !lastSess.end.h));
+        if (!pS || !isOpen) return;
 
-        const stH = parseInt(parsedS.h, 10);
-        const stM = parseInt(parsedS.m, 10) || 0;
-        const stS = (todaySessions.length > 0 && todaySessions[0].start) ? (parseInt(todaySessions[0].start.s, 10) || 0) : 0;
+        const stH = parseInt(pS.h, 10);
+        const stM = parseInt(pS.m, 10) || 0;
+        const stS = parseInt(pS.s, 10) || 0;
         const startSecs = (stH * 3600) + (stM * 60) + stS;
         const nowSecs = getNowSecsOfDay();
         if (nowSecs <= startSecs) return;
 
-        let totalPresSecs = nowSecs - startSecs;
-        if (todaySessions.length > 1) {
-            const metrics = getSessionMetrics(nowSecs);
-            if (metrics.totalPresSecs > 0) totalPresSecs = metrics.totalPresSecs;
-        }
+        const metrics = getSessionMetrics(nowSecs);
+        const totalPresSecs = metrics.totalPresSecs > 0 ? metrics.totalPresSecs : (nowSecs - startSecs);
 
         const todayStr = getTodayStr();
         const leadSecs = pauseNotifyLeadMins * 60;
@@ -1977,111 +2107,189 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
-    function renderSessionsBox() {
-        if (!sessionsBox || !sessionsList) return;
-        if (todaySessions.length <= 1) { sessionsBox.style.display = "none"; return; }
-        sessionsBox.style.display = "block";
-        sessionsList.innerHTML = "";
+    function updateBreakBarUI() {
+        if (!sessionsBreakBar || !sessionsGapSum) return;
+        const hasOpenLast = !!(todaySessions.length > 0 && todaySessions[todaySessions.length - 1].start && !todaySessions[todaySessions.length - 1].end);
+        const { totalGapSecs } = getSessionMetrics(hasOpenLast ? getNowSecsOfDay() : null);
+        if (totalGapSecs > 0) {
+            sessionsBreakBar.style.display = "flex";
+            sessionsGapSum.textContent = `${Math.round(totalGapSecs / 60)} min`;
+        } else {
+            sessionsBreakBar.style.display = "none";
+        }
+    }
 
-        const hasOpenLast = !todaySessions[todaySessions.length - 1].end;
-        const { totalPresSecs, totalGapSecs } = getSessionMetrics(hasOpenLast ? getNowSecsOfDay() : null);
-        if (sessionsPresSum) sessionsPresSum.textContent = `Anwesenheit: ${format2(Math.floor(totalPresSecs / 3600))}:${format2(Math.floor((totalPresSecs % 3600) / 60))} h`;
+    function updateClockValidationUI() {
+        let hasInvalidRange = false;
+        if (clockBlocksStack) {
+            clockBlocksStack.querySelectorAll(".clock-block-row").forEach((rowEl, idx) => {
+                const blk = todaySessions[idx];
+                const endPill = rowEl.querySelector(".pill-end");
+                const invalid = !!(blk && blk.start && blk.end && !isEndAfterStart(blk.start, blk.end));
+                if (endPill) endPill.classList.toggle("is-invalid", invalid);
+                if (invalid) hasInvalidRange = true;
+            });
+        }
+        if (clockValidationHint) {
+            clockValidationHint.style.display = hasInvalidRange ? "block" : "none";
+        }
+        return !hasInvalidRange;
+    }
 
-        todaySessions.forEach((sess, idx) => {
+    function renderClockBlocks() {
+        if (!clockBlocksStack) return;
+        const displayBlocks = todaySessions.length > 0 ? todaySessions : [{ start: null, end: null }];
+        clockBlocksStack.innerHTML = "";
+
+        displayBlocks.forEach((blk, idx) => {
             const row = document.createElement("div");
-            row.className = "session-item";
-            const endStr = sess.end ? formatTimeObjWithSecs(sess.end) : "läuft...";
-            row.innerHTML = `<span><strong>#${idx + 1}:</strong> ${formatTimeObjWithSecs(sess.start)} – ${endStr}</span><button type="button" class="session-del-btn" data-idx="${idx}" aria-label="Block entfernen">×</button>`;
-            sessionsList.appendChild(row);
+            row.className = "clock-block-row";
+
+            const startStr = (blk.start && blk.start.h !== "")
+                ? `${format2(parseInt(blk.start.h, 10) || 0)}:${format2(parseInt(blk.start.m, 10) || 0)}`
+                : "";
+            const endStr = (blk.end && blk.end.h !== "")
+                ? `${format2(parseInt(blk.end.h, 10) || 0)}:${format2(parseInt(blk.end.m, 10) || 0)}`
+                : "";
+            const isInvalid = !!(blk.start && blk.end && !isEndAfterStart(blk.start, blk.end));
+
+            row.innerHTML = `
+                <div class="dual-manual-pills">
+                    <div class="kg-pill pill-start">
+                        <div class="kg-pill-tag">K</div>
+                        <input type="text" class="kg-pill-input clk-start keypad-bound-input" value="${startStr}" inputmode="none" autocomplete="off" autocorrect="off" spellcheck="false" readonly placeholder="hh:mm" aria-label="Block ${idx + 1} Kommen hh:mm">
+                    </div>
+                    <div class="kg-pill pill-end${isInvalid ? " is-invalid" : ""}">
+                        <div class="kg-pill-tag">G</div>
+                        <input type="text" class="kg-pill-input clk-end keypad-bound-input" value="${endStr}" inputmode="none" autocomplete="off" autocorrect="off" spellcheck="false" readonly placeholder="hh:mm" aria-label="Block ${idx + 1} Gehen hh:mm">
+                    </div>
+                </div>
+                ${displayBlocks.length > 1 ? `<button type="button" class="btn-clock-block-del" data-del-clk-idx="${idx}" aria-label="Block entfernen">×</button>` : ""}
+            `;
+            clockBlocksStack.appendChild(row);
         });
 
-        sessionsList.querySelectorAll(".session-del-btn").forEach(btn => {
-            btn.addEventListener("click", (e) => {
-                todaySessions.splice(parseInt(e.target.getAttribute("data-idx"), 10), 1);
-                syncInputsFromSessions();
+        clockBlocksStack.querySelectorAll("[data-del-clk-idx]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                closeCustomKeypad();
+                const delIdx = parseInt(btn.getAttribute("data-del-clk-idx"), 10);
+                if (todaySessions.length > delIdx) {
+                    todaySessions.splice(delIdx, 1);
+                }
+                renderClockBlocks();
                 saveSessionsAndDay();
                 calculateAllTimes();
             });
         });
 
-        if (sessionsBreakInfo && sessionsGapSum) {
-            if (totalGapSecs > 0) {
-                sessionsBreakInfo.style.display = "flex";
-                sessionsGapSum.textContent = `${Math.round(totalGapSecs / 60)} min`;
-            } else sessionsBreakInfo.style.display = "none";
-        }
-    }
+        const rows = Array.from(clockBlocksStack.querySelectorAll(".clock-block-row"));
+        rows.forEach((row, idx) => {
+            const startInp = row.querySelector(".clk-start");
+            const endInp = row.querySelector(".clk-end");
+            const nextRowStart = rows[idx + 1] ? rows[idx + 1].querySelector(".clk-start") : null;
 
-    function syncInputsFromSessions() {
-        if (!startTimePill || !endTimePill) return;
-        if (todaySessions.length === 0) { startTimePill.value = ""; endTimePill.value = ""; return; }
-        startTimePill.value = `${todaySessions[0].start.h}:${todaySessions[0].start.m || "00"}`;
-        const last = todaySessions[todaySessions.length - 1];
-        endTimePill.value = last.end ? `${last.end.h}:${last.end.m || "00"}` : "";
+            const syncBlockFromInputs = (finalize) => {
+                while (todaySessions.length <= idx) {
+                    todaySessions.push({ start: null, end: null });
+                }
+                if (finalize && startInp.value.trim()) {
+                    const finS = finalizeHhMmDigits(startInp.value);
+                    startInp.value = finS !== null ? finS : "";
+                }
+                if (finalize && endInp.value.trim()) {
+                    const finE = finalizeHhMmDigits(endInp.value);
+                    endInp.value = finE !== null ? finE : "";
+                }
+
+                const ps = parseHhMmString(startInp.value);
+                const pe = parseHhMmString(endInp.value);
+                const blk = todaySessions[idx];
+
+                if (!ps) {
+                    blk.start = null;
+                } else {
+                    const oldS = blk.start;
+                    blk.start = { h: ps.h, m: ps.m, s: (oldS && oldS.h === ps.h && oldS.m === ps.m) ? (oldS.s || "00") : "00" };
+                }
+
+                if (!pe) {
+                    blk.end = null;
+                } else {
+                    const oldE = blk.end;
+                    blk.end = { h: pe.h, m: pe.m, s: (oldE && oldE.h === pe.h && oldE.m === pe.m) ? (oldE.s || "00") : "00" };
+                }
+
+                updateClockValidationUI();
+                if (finalize) {
+                    saveSessionsAndDay();
+                }
+                calculateAllTimes();
+            };
+
+            const lblPrefix = rows.length > 1 ? `#${idx + 1} ` : "";
+            registerKeypadInput(startInp, {
+                mode: "hhmm",
+                label: `${lblPrefix}Kommen (hh:mm)`,
+                nextEl: endInp,
+                onCommit: (_, fin) => syncBlockFromInputs(fin)
+            });
+            registerKeypadInput(endInp, {
+                mode: "hhmm",
+                label: `${lblPrefix}Gehen (hh:mm)`,
+                nextEl: nextRowStart,
+                onCommit: (_, fin) => syncBlockFromInputs(fin)
+            });
+        });
+
+        applyKeyboardModeToInputs();
+        updateClockValidationUI();
+        updateBreakBarUI();
     }
 
     function saveSessionsAndDay() {
         const todayStr = getTodayStr();
-        renderSessionsBox();
+        const validPersistSessions = todaySessions.filter(b =>
+            (b.start && b.start.h !== "" && (!b.end || b.end.h === "" || isEndAfterStart(b.start, b.end)))
+        );
 
-        if (todaySessions.length > 0) storageSet("savedTodaySessions", JSON.stringify({ date: todayStr, sessions: todaySessions }));
-        else storageRemove("savedTodaySessions");
+        updateBreakBarUI();
+
+        if (todaySessions.length > 0) {
+            storageSet("savedTodaySessions", JSON.stringify({ date: todayStr, sessions: todaySessions }));
+        } else {
+            storageRemove("savedTodaySessions");
+        }
 
         const dow = new Date().getDay();
-        if (todaySessions.length === 0 && todaySmokeCount === 0 && !todayFinalized && (dow === 0 || dow === 6)) {
+        if (validPersistSessions.length === 0 && todaySmokeCount === 0 && !todayFinalized && (dow === 0 || dow === 6)) {
             storageRemove("day_" + todayStr);
             return;
         }
 
-        const pS = getParsedStart();
-        const pE = getParsedEnd();
-        const { totalPresSecs } = getSessionMetrics(null);
+        const firstStart = validPersistSessions.length > 0 ? validPersistSessions[0].start : null;
+        const lastSess = validPersistSessions.length > 0 ? validPersistSessions[validPersistSessions.length - 1] : null;
+        const lastEnd = (lastSess && lastSess.end && lastSess.end.h !== "") ? lastSess.end : null;
+        const { totalPresSecs } = getSessionMetricsFromList(validPersistSessions, null);
+
         let currentDay = getDayData(todayStr) || { status: 'work' };
-        if (todaySessions.length > 0 && currentDay.status === 'free') currentDay.status = 'work';
-        currentDay.startH = pS ? pS.h : '';
-        currentDay.startM = pS ? pS.m : '';
-        currentDay.endH = pE ? pE.h : '';
-        currentDay.endM = pE ? pE.m : '';
-        currentDay.sessions = todaySessions;
+        if (validPersistSessions.length > 0 && currentDay.status === 'free') currentDay.status = 'work';
+        currentDay.startH = firstStart ? firstStart.h : '';
+        currentDay.startM = firstStart ? firstStart.m : '';
+        currentDay.endH = lastEnd ? lastEnd.h : '';
+        currentDay.endM = lastEnd ? lastEnd.m : '';
+        currentDay.sessions = validPersistSessions;
         currentDay.customPresSecs = totalPresSecs > 0 ? totalPresSecs : null;
         currentDay.dayFinalized = todayFinalized;
         saveDayData(todayStr, currentDay);
     }
 
-    function onManualTimeInputChange() {
-        const pS = getParsedStart();
-        const pE = getParsedEnd();
-        if (!pS && !pE) { todaySessions = []; saveSessionsAndDay(); return; }
-        const startObj = pS ? { h: pS.h, m: pS.m, s: "00" } : null;
-        const endObj = pE ? { h: pE.h, m: pE.m, s: "00" } : null;
-
-        if (todaySessions.length === 0) {
-            if (startObj) todaySessions.push({ start: startObj, end: endObj });
-        } else {
-            if (startObj) {
-                const oldS = todaySessions[0].start;
-                todaySessions[0].start = { ...startObj, s: (oldS && oldS.h === startObj.h && oldS.m === startObj.m) ? (oldS.s || "00") : "00" };
-            }
-            if (endObj) {
-                const oldE = todaySessions[todaySessions.length - 1].end;
-                todaySessions[todaySessions.length - 1].end = { ...endObj, s: (oldE && oldE.h === endObj.h && oldE.m === endObj.m) ? (oldE.s || "00") : "00" };
-            } else todaySessions[todaySessions.length - 1].end = null;
-        }
-        saveSessionsAndDay();
-    }
-
     on("btn-clock-add-block", "click", () => {
-        const lastSess = todaySessions[todaySessions.length - 1];
-        const startObj = (lastSess && lastSess.end && lastSess.end.h !== "")
-            ? { h: lastSess.end.h, m: lastSess.end.m || "00", s: "00" }
-            : { h: "12", m: "30", s: "00" };
-        const endObj = { h: "16", m: "00", s: "00" };
-
-        if (todaySessions.length === 0 && (!startTimePill || !startTimePill.value.trim())) {
-            todaySessions.push({ start: { h: "08", m: "00", s: "00" }, end: { h: "12", m: "00", s: "00" } });
+        closeCustomKeypad();
+        if (todaySessions.length === 0) {
+            todaySessions.push({ start: null, end: null });
         }
-        todaySessions.push({ start: startObj, end: endObj });
-        syncInputsFromSessions();
+        todaySessions.push({ start: null, end: null });
+        renderClockBlocks();
         saveSessionsAndDay();
         calculateAllTimes();
     });
@@ -2103,18 +2311,24 @@ document.addEventListener("DOMContentLoaded", () => {
         todayFinalized = false;
         const now = new Date();
         const tObj = { h: format2(now.getHours()), m: format2(now.getMinutes()), s: format2(now.getSeconds()) };
-        if (todaySessions.length === 0) todaySessions.push({ start: tObj, end: null });
-        else {
+
+        const emptyStartIdx = todaySessions.findIndex(b => (!b.start || b.start.h === "") && (!b.end || b.end.h === ""));
+        if (emptyStartIdx >= 0) {
+            todaySessions[emptyStartIdx].start = tObj;
+        } else if (todaySessions.length === 0) {
+            todaySessions.push({ start: tObj, end: null });
+        } else {
             const last = todaySessions[todaySessions.length - 1];
-            if (last.end !== null) todaySessions.push({ start: tObj, end: null });
+            if (last.end !== null && last.end.h !== "") todaySessions.push({ start: tObj, end: null });
             else last.start = tObj;
         }
+
         if (!glzBaseDate) {
             glzBaseDate = getTodayStr();
             if (glzBaseDateInput) glzBaseDateInput.value = glzBaseDate;
             storageSet("glzBaseDate", glzBaseDate);
         }
-        syncInputsFromSessions();
+        renderClockBlocks();
         saveSessionsAndDay();
         applyPhraseForDirection("greeting", true);
         welcomeActionMode = getLogicalNextMode();
@@ -2127,9 +2341,17 @@ document.addEventListener("DOMContentLoaded", () => {
     function triggerStampGoNow() {
         const now = new Date();
         const tObj = { h: format2(now.getHours()), m: format2(now.getMinutes()), s: format2(now.getSeconds()) };
-        if (todaySessions.length === 0) todaySessions.push({ start: { h: "00", m: "00", s: "00" }, end: tObj });
-        else todaySessions[todaySessions.length - 1].end = tObj;
-        syncInputsFromSessions();
+
+        const openIdx = todaySessions.findIndex(b => b.start && b.start.h !== "" && (!b.end || b.end.h === ""));
+        if (openIdx >= 0) {
+            todaySessions[openIdx].end = tObj;
+        } else if (todaySessions.length === 0) {
+            todaySessions.push({ start: { h: "00", m: "00", s: "00" }, end: tObj });
+        } else {
+            todaySessions[todaySessions.length - 1].end = tObj;
+        }
+
+        renderClockBlocks();
         saveSessionsAndDay();
         applyPhraseForDirection("farewell", true);
         welcomeActionMode = getLogicalNextMode();
@@ -2194,13 +2416,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function calculateAllTimes() {
         updateStampStatusUI();
+        updateBreakBarUI();
         calculateWorkingTime();
         updateWelcomeWidgets();
     }
 
     function calculateWorkingTime() {
-        const pS = getParsedStart();
-        const pE = getParsedEnd();
+        const pS = getFirstFilledStart();
+        const lastSess = getLastFilledSession();
 
         const labelDec = document.getElementById("label-decimal-time");
         const labelOver = document.getElementById("label-overtime");
@@ -2210,7 +2433,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (!labelDec || !labelOver || !decOutputEl || !pauseHintEl || !overOutputEl) return;
 
-        if (!pS) {
+        if (!pS || !lastSess) {
             labelDec.textContent = "Dezimal (h)";
             labelOver.textContent = "+/-";
             decOutputEl.textContent = "-";
@@ -2219,43 +2442,35 @@ document.addEventListener("DOMContentLoaded", () => {
             return;
         }
 
-        const stH = parseInt(pS.h, 10);
-        const stM = parseInt(pS.m, 10) || 0;
-        const isLiveRunning = !pE && !todayFinalized;
-
-        const stS = (todaySessions.length > 0 && todaySessions[0].start) ? (parseInt(todaySessions[0].start.s, 10) || 0) : 0;
-        const startSecs = (stH * 3600) + (stM * 60) + stS;
-
-        let endSecs;
-        if (isLiveRunning) {
-            endSecs = getNowSecsOfDay();
-            labelDec.innerHTML = `<span class="live-dot"></span>Bisher (Netto)`;
-            labelOver.innerHTML = `<span class="live-dot"></span>Bis Soll (+/-)`;
-        } else if (pE) {
-            const enH = parseInt(pE.h, 10);
-            const enM = parseInt(pE.m, 10) || 0;
-            const lastSess = todaySessions[todaySessions.length - 1];
-            const enS = (lastSess && lastSess.end) ? (parseInt(lastSess.end.s, 10) || 0) : 0;
-            endSecs = (enH * 3600) + (enM * 60) + enS;
+        const hasInvalid = todaySessions.some(b => b.start && b.end && !isEndAfterStart(b.start, b.end));
+        if (hasInvalid) {
             labelDec.textContent = "Dezimal (h)";
             labelOver.textContent = "+/-";
-        } else {
-            endSecs = getNowSecsOfDay();
-            labelDec.textContent = "Dezimal (h)";
-            labelOver.textContent = "+/-";
-        }
-
-        if (endSecs < startSecs) {
-            decOutputEl.textContent = isLiveRunning ? "00:00 h" : "Ungültig";
+            decOutputEl.textContent = "Ungültig";
             pauseHintEl.style.display = "none";
             overOutputEl.textContent = "-";
             return;
         }
 
-        let totalPresSecs = endSecs - startSecs;
-        if (todaySessions.length > 1) {
-            const metrics = getSessionMetrics(isLiveRunning ? endSecs : null);
-            if (metrics.totalPresSecs > 0) totalPresSecs = metrics.totalPresSecs;
+        const hasOpenLast = !!(lastSess.start && (!lastSess.end || !lastSess.end.h));
+        const isLiveRunning = hasOpenLast && !todayFinalized;
+
+        if (isLiveRunning) {
+            labelDec.innerHTML = `<span class="live-dot"></span>Bisher (Netto)`;
+            labelOver.innerHTML = `<span class="live-dot"></span>Bis Soll (+/-)`;
+        } else {
+            labelDec.textContent = "Dezimal (h)";
+            labelOver.textContent = "+/-";
+        }
+
+        const metrics = getSessionMetrics(isLiveRunning ? getNowSecsOfDay() : null);
+        const totalPresSecs = metrics.totalPresSecs;
+
+        if (totalPresSecs <= 0 && !isLiveRunning) {
+            decOutputEl.textContent = "-";
+            pauseHintEl.style.display = "none";
+            overOutputEl.textContent = "-";
+            return;
         }
 
         const { netSecs, totalDeductSecs } = getDeductionDetails(totalPresSecs, getTodaySmokeSecs());
@@ -2454,8 +2669,23 @@ document.addEventListener("DOMContentLoaded", () => {
     const dayEditorTitle = document.getElementById("day-editor-title");
     const dayEditorWorkArea = document.getElementById("day-editor-work-area");
     const dayEditorBlocksList = document.getElementById("day-editor-blocks-list");
+    const editorValidationHint = document.getElementById("editor-validation-hint");
     const editorSmokeVal = document.getElementById("editor-smoke-val");
     let editingDateStr = null, editingDraft = null;
+
+    function updateEditorValidationUI() {
+        if (!editingDraft || !dayEditorBlocksList) return true;
+        let hasInvalid = false;
+        dayEditorBlocksList.querySelectorAll(".editor-block-card").forEach((card, idx) => {
+            const blk = editingDraft.sessions[idx];
+            const endInp = card.querySelector(".ed-end");
+            const invalid = !!(blk && blk.start && blk.end && !isEndAfterStart(blk.start, blk.end));
+            if (endInp) endInp.classList.toggle("is-invalid", invalid);
+            if (invalid) hasInvalid = true;
+        });
+        if (editorValidationHint) editorValidationHint.style.display = hasInvalid ? "block" : "none";
+        return !hasInvalid;
+    }
 
     function openDayEditor(dateStr, titleText, defaultStatus) {
         closeCustomKeypad();
@@ -2514,6 +2744,7 @@ document.addEventListener("DOMContentLoaded", () => {
             card.className = "editor-block-card";
             const startStr = (blk.start && blk.start.h !== "") ? `${format2(parseInt(blk.start.h, 10) || 0)}:${format2(parseInt(blk.start.m, 10) || 0)}` : "";
             const endStr = (blk.end && blk.end.h !== "") ? `${format2(parseInt(blk.end.h, 10) || 0)}:${format2(parseInt(blk.end.m, 10) || 0)}` : "";
+            const invalid = !!(blk.start && blk.end && !isEndAfterStart(blk.start, blk.end));
 
             card.innerHTML = `
                 <div class="editor-block-header">
@@ -2527,7 +2758,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     </div>
                     <div class="editor-time-col">
                         <span class="lbl">Gehen</span>
-                        <input type="text" inputmode="none" readonly class="ed-end keypad-bound-input editor-hhmm-input" value="${endStr}" placeholder="hh:mm" aria-label="Block ${idx + 1} Gehen hh:mm">
+                        <input type="text" inputmode="none" readonly class="ed-end keypad-bound-input editor-hhmm-input${invalid ? " is-invalid" : ""}" value="${endStr}" placeholder="hh:mm" aria-label="Block ${idx + 1} Gehen hh:mm">
                     </div>
                 </div>
             `;
@@ -2548,8 +2779,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
             const syncBlockFromInputs = (finalize) => {
                 if (!editingDraft || !editingDraft.sessions[idx]) return;
-                if (finalize && startInp.value.trim()) startInp.value = finalizeHhMmDigits(startInp.value);
-                if (finalize && endInp.value.trim()) endInp.value = finalizeHhMmDigits(endInp.value);
+                if (finalize && startInp.value.trim()) {
+                    const finS = finalizeHhMmDigits(startInp.value);
+                    startInp.value = finS !== null ? finS : "";
+                }
+                if (finalize && endInp.value.trim()) {
+                    const finE = finalizeHhMmDigits(endInp.value);
+                    endInp.value = finE !== null ? finE : "";
+                }
 
                 const blk = editingDraft.sessions[idx];
                 const ps = parseHhMmString(startInp.value);
@@ -2566,6 +2803,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     const oldE = blk.end;
                     blk.end = { h: pe.h, m: pe.m, s: (oldE && oldE.h === pe.h && oldE.m === pe.m) ? (oldE.s || "00") : "00" };
                 }
+                updateEditorValidationUI();
             };
 
             registerKeypadInput(startInp, { mode: "hhmm", label: `#${idx + 1} Kommen (hh:mm)`, nextEl: endInp, onCommit: (_, fin) => syncBlockFromInputs(fin) });
@@ -2573,6 +2811,7 @@ document.addEventListener("DOMContentLoaded", () => {
         });
 
         applyKeyboardModeToInputs();
+        updateEditorValidationUI();
     }
 
     document.querySelectorAll("#day-status-chips .day-status-chip").forEach(chip => {
@@ -2586,7 +2825,7 @@ document.addEventListener("DOMContentLoaded", () => {
     on("btn-editor-add-block", "click", () => {
         if (!editingDraft) return;
         closeCustomKeypad();
-        editingDraft.sessions.push({ start: { h: "12", m: "30", s: "00" }, end: { h: "16", m: "00", s: "00" } });
+        editingDraft.sessions.push({ start: null, end: null });
         renderDayEditor();
     });
     on("btn-editor-smoke-plus", "click", () => {
@@ -2609,8 +2848,7 @@ document.addEventListener("DOMContentLoaded", () => {
             todaySmokeCount = 0;
             todayFinalized = false;
             updateSmokerUI();
-            syncInputsFromSessions();
-            renderSessionsBox();
+            renderClockBlocks();
             storageRemove("savedTodaySessions");
             calculateAllTimes();
         }
@@ -2622,6 +2860,10 @@ document.addEventListener("DOMContentLoaded", () => {
     on("btn-save-day-editor", "click", () => {
         closeCustomKeypad();
         if (!editingDateStr || !editingDraft) return;
+        if (editingDraft.status === "work" && !updateEditorValidationUI()) {
+            triggerSubtleFeedback(editorValidationHint, "medium");
+            return;
+        }
         const validSessions = (editingDraft.sessions || []).filter(b => b.start && b.start.h !== "");
         editingDraft.sessions = validSessions;
 
@@ -2650,8 +2892,7 @@ document.addEventListener("DOMContentLoaded", () => {
             todaySmokeCount = editingDraft.smokeCount || 0;
             todayFinalized = !!editingDraft.dayFinalized;
             updateSmokerUI();
-            syncInputsFromSessions();
-            renderSessionsBox();
+            renderClockBlocks();
             if (todaySessions.length > 0) storageSet("savedTodaySessions", JSON.stringify({ date: editingDateStr, sessions: todaySessions }));
             else storageRemove("savedTodaySessions");
             calculateAllTimes();
@@ -2873,12 +3114,12 @@ document.addEventListener("DOMContentLoaded", () => {
             const parsed = JSON.parse(savedSessionsRaw);
             if (parsed.date === todayStr && Array.isArray(parsed.sessions)) {
                 todaySessions = parsed.sessions;
-                syncInputsFromSessions();
-                renderSessionsBox();
-                calculateAllTimes();
             } else storageRemove("savedTodaySessions");
         }
     } catch (e) { storageRemove("savedTodaySessions"); }
+
+    renderClockBlocks();
+    calculateAllTimes();
 
     welcomeActionMode = getLogicalNextMode();
     syncActionButtonVisuals();
@@ -2888,7 +3129,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const todayAtInit = getTodayStr();
     const dismissedToday = storageGet("welcomeDismissedDate") === todayAtInit;
     const todayRecordAtInit = getDayData(todayAtInit);
-    const hasTimesToday = todaySessions.length > 0
+    const hasTimesToday = todaySessions.some(b => (b.start && b.start.h !== "") || (b.end && b.end.h !== ""))
         || (todayRecordAtInit && (
             (todayRecordAtInit.startH !== "" && todayRecordAtInit.startH !== undefined)
             || (todayRecordAtInit.status && todayRecordAtInit.status !== "work" && todayRecordAtInit.status !== "free")
@@ -2908,17 +3149,15 @@ document.addEventListener("DOMContentLoaded", () => {
         if (liveDayEl) liveDayEl.textContent = `${weekdaysFull[now.getDay()]}, ${format2(now.getDate())}.${format2(now.getMonth() + 1)}.${now.getFullYear()}`;
         if (welcomeOverlay && welcomeOverlay.classList.contains("active")) updateWelcomeGreetingText();
 
-        const pS = getParsedStart();
-        const pE = getParsedEnd();
-        if (pS && !pE && !todayFinalized) {
+        const pS = getFirstFilledStart();
+        const lastSess = getLastFilledSession();
+        const isOpen = !!(lastSess && lastSess.start && (!lastSess.end || !lastSess.end.h));
+
+        if (pS && isOpen && !todayFinalized) {
             checkPauseNotifications();
             updateWelcomeWidgets();
             if (viewClock && viewClock.classList.contains("active")) {
                 calculateWorkingTime();
-                if (todaySessions.length > 1 && sessionsPresSum) {
-                    const { totalPresSecs } = getSessionMetrics(getNowSecsOfDay());
-                    sessionsPresSum.textContent = `Anwesenheit: ${format2(Math.floor(totalPresSecs / 3600))}:${format2(Math.floor((totalPresSecs % 3600) / 60))} h`;
-                }
             }
         } else updateWelcomeWidgets();
 
@@ -2939,7 +3178,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!("vibrate" in navigator)) return;
         const target = e.target.closest("button, .kg-pill, .week-row, .settings-nav-card, .section-accordion-btn, .scribble-svg-chip, .day-status-chip, .widget-mode-pill, .icon-variant-card, .kp-key");
         if (target && !target.disabled) {
-            try { navigator.vibrate(6); } catch (err) {}
+            try { navigator.vibrate(5); } catch (err) {}
         }
     }, { passive: true });
 

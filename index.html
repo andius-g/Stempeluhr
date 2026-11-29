@@ -150,7 +150,7 @@
         </div>
     </section>
 
-    <!-- VOLLBILD-APP: SCREEN 2 (UHR / TAG), SCREEN 3 (WOCHE), SCREEN 4 (MENÜ) -->
+    <!-- VOLLBILD-APP: SCREEN 2 (TAG / UHR), SCREEN 3 (WOCHE), SCREEN 4 (MENÜ) -->
     <div class="container" id="app-container">
         <header class="top-header-card">
             <div class="live-clock-box" id="live-clock-box">
@@ -193,15 +193,10 @@
                         <div class="clock-status-detail" id="clock-status-detail" style="display: none;"></div>
                     </div>
 
-                    <div class="dual-manual-pills">
-                        <div class="kg-pill" id="pill-start">
-                            <div class="kg-pill-tag">K</div>
-                            <input type="text" id="startTimePill" class="kg-pill-input keypad-bound-input" value="" inputmode="none" autocomplete="off" autocorrect="off" spellcheck="false" readonly placeholder="hh:mm" aria-label="Kommen hh:mm">
-                        </div>
-                        <div class="kg-pill" id="pill-end">
-                            <div class="kg-pill-tag">G</div>
-                            <input type="text" id="endTimePill" class="kg-pill-input keypad-bound-input" value="" inputmode="none" autocomplete="off" autocorrect="off" spellcheck="false" readonly placeholder="hh:mm" aria-label="Gehen hh:mm">
-                        </div>
+                    <div class="clock-blocks-stack" id="clock-blocks-stack"></div>
+
+                    <div class="clock-validation-hint" id="clock-validation-hint" style="display: none;">
+                        Gehen muss größer sein als Kommen
                     </div>
 
                     <button type="button" class="btn-add-clock-block" id="btn-clock-add-block">+ Weiteren Block hinzufügen</button>
@@ -214,16 +209,9 @@
                         </div>
                     </div>
 
-                    <div class="sessions-box" id="sessions-box" style="display: none;">
-                        <div class="sessions-header">
-                            <span>Zeitblöcke heute</span>
-                            <span id="sessions-pres-sum">00:00 h</span>
-                        </div>
-                        <div id="sessions-list"></div>
-                        <div class="sessions-break-info" id="sessions-break-info" style="display: none;">
-                            <span>Unterbrechung:</span>
-                            <strong id="sessions-gap-sum">0 min</strong>
-                        </div>
+                    <div class="sessions-break-bar" id="sessions-break-bar" style="display: none;">
+                        <span>Unterbrechung:</span>
+                        <strong id="sessions-gap-sum">0 min</strong>
                     </div>
 
                     <div class="output-decimal-container">
@@ -703,7 +691,7 @@
             <span class="keypad-target-badge" id="keypad-target-badge">Kommen (hh:mm)</span>
             <button type="button" class="keypad-close-btn" id="keypad-close-btn">Fertig</button>
         </div>
-        <div class="keypad-grid">
+        <div class="keypad-grid" id="keypad-grid">
             <button type="button" class="kp-key" data-kp="1">1</button>
             <button type="button" class="kp-key" data-kp="2">2</button>
             <button type="button" class="kp-key" data-kp="3">3</button>
@@ -724,6 +712,7 @@
             <button type="button" class="kp-key kp-op" data-kp=".">.</button>
             <button type="button" class="kp-key kp-enter" data-kp="enter" aria-label="Enter">↵</button>
         </div>
+        <div class="keypad-safe-spacer"></div>
     </div>
 
     <!-- MODAL: TAG NACHTRAGEN -->
@@ -787,6 +776,9 @@
 
             <div id="day-editor-work-area">
                 <div id="day-editor-blocks-list"></div>
+                <div class="clock-validation-hint" id="editor-validation-hint" style="display: none;">
+                    Gehen muss größer sein als Kommen
+                </div>
                 <button type="button" class="btn-add-block-full" id="btn-editor-add-block">+ Weiteren Zeitblock hinzufügen</button>
 
                 <div class="editor-smoke-bar" id="editor-smoke-bar">
