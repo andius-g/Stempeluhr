@@ -1874,11 +1874,9 @@ document.addEventListener("DOMContentLoaded", () => {
     if (keypadSheet) {
         keypadSheet.querySelectorAll(".kp-key").forEach((keyBtn) => {
             keyBtn.addEventListener("pointerdown", (e) => {
-                e.preventDefault();
                 e.stopPropagation();
             });
             keyBtn.addEventListener("click", (e) => {
-                e.preventDefault();
                 e.stopPropagation();
                 const now = Date.now();
                 if (now - lastKeypadKeyTime < 60) return;
@@ -2833,7 +2831,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     /* =========================================================
-       VIER-WEGE-WISCHSTEUERUNG ÜBERALL (IMMER AKTIV, ORB-GESCHÜTZT)
+       VIER-WEGE-WISCHSTEUERUNG ÜBERALL (FESTES ZIEL, OHNE ÜBERROLLEN)
        ========================================================= */
     const pdfExportModal = document.getElementById("pdf-export-modal");
     let touchStartX = 0, touchStartY = 0, touchBlocked = false, stageScrollAtStart = 0;
@@ -2864,18 +2862,12 @@ document.addEventListener("DOMContentLoaded", () => {
         const threshold = 55;
 
         if (absX > threshold && absX > absY * 1.3) {
-            if (welcomeOverlay && welcomeOverlay.classList.contains("active")) {
-                if (dx < 0) switchToWeekView();
-                else closeWelcomeScreen();
-            } else if (viewClock && viewClock.classList.contains("active")) {
-                if (dx < 0) switchToWeekView();
-                else if (welcomeOverlay) openWelcomeScreen();
-            } else if (viewWeek && viewWeek.classList.contains("active")) {
-                if (dx > 0) switchToClockView();
-                else if (welcomeOverlay) openWelcomeScreen();
-            } else if (viewMenu && viewMenu.classList.contains("active")) {
-                if (dx > 0) switchToWeekView();
-                else switchToClockView();
+            if (dx < 0) {
+                if (!viewWeek || !viewWeek.classList.contains("active")) switchToWeekView();
+            } else {
+                const isAlreadyClock = (!welcomeOverlay || !welcomeOverlay.classList.contains("active"))
+                    && viewClock && viewClock.classList.contains("active");
+                if (!isAlreadyClock) switchToClockView();
             }
             return;
         }
@@ -2892,7 +2884,9 @@ document.addEventListener("DOMContentLoaded", () => {
                     }
                 }
             } else {
-                if (!scrolledDuringSwipe && ((welcomeOverlay && welcomeOverlay.classList.contains("active")) || stageScrollAtStart <= 2)) {
+                const isAlreadyMenu = (!welcomeOverlay || !welcomeOverlay.classList.contains("active"))
+                    && viewMenu && viewMenu.classList.contains("active");
+                if (!isAlreadyMenu && !scrolledDuringSwipe && ((welcomeOverlay && welcomeOverlay.classList.contains("active")) || stageScrollAtStart <= 2)) {
                     openSettingsMenu();
                 }
             }

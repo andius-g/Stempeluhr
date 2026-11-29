@@ -509,8 +509,8 @@ body {
     animation: fadeView 0.18s ease-out;
 }
 @keyframes fadeView {
-    from { opacity: 0; transform: translateY(4px); }
-    to { opacity: 1; transform: translateY(0); }
+    from { opacity: 0; }
+    to { opacity: 1; }
 }
 
 .feature-section {
@@ -736,10 +736,6 @@ body {
     margin: 0 auto;
     display: none;
     touch-action: manipulation;
-    transform: translateZ(0);
-    backface-visibility: hidden;
-    -webkit-backface-visibility: hidden;
-    contain: layout style;
 }
 .custom-keypad-sheet.active { display: block; }
 .keypad-topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; padding: 0 2px; gap: 8px; }
