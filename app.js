@@ -45,7 +45,7 @@ document.addEventListener("DOMContentLoaded", () => {
     };
 
     const versionLabelEl = document.getElementById("app-version-label");
-    if (versionLabelEl) versionLabelEl.textContent = `v${typeof APP_VERSION !== "undefined" ? APP_VERSION : "2.0.6"}`;
+    if (versionLabelEl) versionLabelEl.textContent = `Version ${typeof APP_VERSION !== "undefined" ? APP_VERSION : "2.0.6"}`;
 
     const liveTimeEl = document.getElementById("live-clock-time");
     const liveDayEl = document.getElementById("live-clock-day");
@@ -73,7 +73,9 @@ document.addEventListener("DOMContentLoaded", () => {
         let longPressTimer = null;
         const startHold = () => {
             clearTimeout(longPressTimer);
-            longPressTimer = setTimeout(() => forceAppReload(), 3000);
+            longPressTimer = setTimeout(() => {
+                forceAppReload();
+            }, 3000);
         };
         const cancelHold = () => clearTimeout(longPressTimer);
         liveClockBox.addEventListener("pointerdown", startHold);
@@ -150,19 +152,19 @@ document.addEventListener("DOMContentLoaded", () => {
         backupStatusPill.classList.remove("is-due");
 
         if (!lastIso) {
-            backupStatusPill.textContent = "Kein Backup";
+            backupStatusPill.textContent = "Noch kein Backup";
             backupStatusPill.classList.add("is-due");
             return;
         }
         const lastMs = Date.parse(lastIso);
-        if (isNaN(lastMs)) { backupStatusPill.textContent = "OK"; return; }
+        if (isNaN(lastMs)) { backupStatusPill.textContent = "Gesichert"; return; }
         const diffDays = Math.floor((Date.now() - lastMs) / 86400000);
-        if (diffDays <= 0) backupStatusPill.textContent = "Heute";
-        else if (diffDays === 1) backupStatusPill.textContent = "1 Tag";
+        if (diffDays <= 0) backupStatusPill.textContent = "Heute gesichert";
+        else if (diffDays === 1) backupStatusPill.textContent = "Vor 1 Tag";
         else if (diffDays >= 30) {
-            backupStatusPill.textContent = `${diffDays}d!`;
+            backupStatusPill.textContent = `Vor ${diffDays} Tagen!`;
             backupStatusPill.classList.add("is-due");
-        } else backupStatusPill.textContent = `${diffDays}d`;
+        } else backupStatusPill.textContent = `Vor ${diffDays} Tagen`;
     }
 
     function exportBackupJson() {
@@ -216,6 +218,10 @@ document.addEventListener("DOMContentLoaded", () => {
                         return;
                     }
                     const keys = Object.keys(parsed.storage);
+                    const dayCount = keys.filter(k => k.startsWith("day_")).length;
+                    const exportInfo = parsed.exportedAt ? new Date(parsed.exportedAt).toLocaleDateString("de-DE") : "unbekannt";
+                    if (!confirm(`Backup vom ${exportInfo} (${dayCount} Tage) laden?`)) return;
+
                     const snapshot = {};
                     for (let i = 0; i < localStorage.length; i++) {
                         const k = localStorage.key(i);
@@ -232,7 +238,7 @@ document.addEventListener("DOMContentLoaded", () => {
                         throw writeErr;
                     }
                     window.location.reload();
-                } catch (err) { alert("Backup-Fehler."); }
+                } catch (err) { alert("Fehler beim Laden."); }
             };
             reader.readAsText(file);
         });
@@ -298,13 +304,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     let appIconTheme = storageGet("appIconTheme") === "rose" ? "rose" : "blue";
 
-    const initialTodayStr = getTodayStr();
-    const initialTodayData = getDayData(initialTodayStr);
-    const initialHolidayName = getHolidayName(initialTodayStr);
-    const initialDow = new Date().getDay();
-    let todayStatus = (initialTodayData && initialTodayData.status)
-        ? initialTodayData.status
-        : (initialHolidayName ? "holiday" : ((initialDow === 0 || initialDow === 6) ? "free" : "work"));
+    const initialTodayData = getDayData(getTodayStr());
     let todaySmokeCount = (initialTodayData && typeof initialTodayData.smokeCount === "number") ? initialTodayData.smokeCount : 0;
     let todayFinalized = !!(initialTodayData && initialTodayData.dayFinalized);
 
@@ -351,28 +351,28 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function updateAccordionBadges() {
         const mSoll = document.getElementById("acc-meta-soll");
-        if (mSoll) mSoll.textContent = `${format2(sollHours)}:${format2(sollMinutes)}`;
+        if (mSoll) mSoll.textContent = `${format2(sollHours)}:${format2(sollMinutes)} Std`;
 
         const mNotify = document.getElementById("acc-meta-notify");
-        if (mNotify) mNotify.textContent = pauseNotifyEnabled ? `${pauseNotifyLeadMins}m` : "Aus";
+        if (mNotify) mNotify.textContent = pauseNotifyEnabled ? `An (${pauseNotifyLeadMins}m)` : "Aus";
 
         const mSmoke = document.getElementById("acc-meta-smoke");
-        if (mSmoke) mSmoke.textContent = isSmoker ? `${smokeMinutesPerBreak}m` : "Aus";
+        if (mSmoke) mSmoke.textContent = isSmoker ? `An (${smokeMinutesPerBreak}m)` : "Aus";
 
         const mAmpel = document.getElementById("acc-meta-ampel");
-        if (mAmpel) mAmpel.textContent = `${String(glzBaseHours).replace(".", ",")}h · ${String(weeklyHours).replace(".", ",")}h`;
+        if (mAmpel) mAmpel.textContent = `${String(glzBaseHours).replace(".", ",")}h · ${String(weeklyHours).replace(".", ",")}h/Wo`;
 
         const mPhrases = document.getElementById("acc-meta-phrases");
         if (mPhrases) {
-            if (phrasesEnabled) mPhrases.textContent = "Rotation";
+            if (phrasesEnabled) mPhrases.textContent = "Rotation an";
             else mPhrases.textContent = getFixedPhraseTemplate("greeting") ? "Fest" : "Standard";
         }
 
         const mSollW = document.getElementById("acc-meta-soll-widget");
-        if (mSollW) mSollW.textContent = sollWidgetEnabled ? "An" : "Aus";
+        if (mSollW) mSollW.textContent = sollWidgetEnabled ? "Aktiv" : "Aus";
 
         const mPauseW = document.getElementById("acc-meta-pause-widget");
-        if (mPauseW) mPauseW.textContent = pauseWatcherEnabled ? "An" : "Aus";
+        if (mPauseW) mPauseW.textContent = pauseWatcherEnabled ? "Aktiv" : "Aus";
 
         const mKb = document.getElementById("acc-meta-keyboard");
         if (mKb) mKb.textContent = keyboardMode === "system" ? "System" : "App";
@@ -384,7 +384,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (mColor) mColor.textContent = `${appLightness}%`;
 
         const mIcon = document.getElementById("acc-meta-icon");
-        if (mIcon) mIcon.textContent = appIconTheme === "rose" ? "Rosé" : "Blau";
+        if (mIcon) mIcon.textContent = appIconTheme === "rose" ? "Rosé / Berry" : "Blau / Cyan";
 
         if (scribbleAccordionMeta) scribbleAccordionMeta.textContent = `${selectedScribbles.length}/5 · ${scribbleSizePct}%`;
         if (scribbleMiniStrip) {
@@ -421,19 +421,18 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function updateSettingsNavPreviews() {
         if (navWorkSummary) {
-            const smokeTxt = isSmoker ? ` · 🚬 ${smokeMinutesPerBreak}m` : "";
-            const pushTxt = pauseNotifyEnabled ? ` · 🔔 ${pauseNotifyLeadMins}m` : "";
-            navWorkSummary.textContent = `${format2(sollHours)}:${format2(sollMinutes)}h · ${weeklyHours}h/Wo${smokeTxt}${pushTxt}`;
+            const smokeTxt = isSmoker ? `Raucher ${smokeMinutesPerBreak}m` : "Raucher aus";
+            const pushTxt = pauseNotifyEnabled ? ` · Push ${pauseNotifyLeadMins}m` : "";
+            navWorkSummary.textContent = `${format2(sollHours)}:${format2(sollMinutes)}/Tag · ${weeklyHours}h/Wo · ${smokeTxt}${pushTxt}`;
         }
         if (navWidgetsSummary) {
-            const wTxt = sollWidgetEnabled || pauseWatcherEnabled ? "Widgets" : "Ohne Widgets";
-            const phTxt = phrasesEnabled ? "Rotation" : "Fest";
-            const kbTxt = keyboardMode === "system" ? "System" : "App";
-            navWidgetsSummary.textContent = `${wTxt} · ${phTxt} · ${kbTxt}`;
+            const wTxt = sollWidgetEnabled || pauseWatcherEnabled ? "Widgets aktiv" : "Widgets aus";
+            const phTxt = phrasesEnabled ? "Sprüche rotieren" : "Spruch fest";
+            navWidgetsSummary.textContent = `${wTxt} · ${phTxt}`;
         }
         if (navDesignSummary) {
-            const styleTxt = appStyleMode === "asymmetric" ? `Asym. ${appAsymIntensity}%` : "Klassisch";
-            const iconTxt = appIconTheme === "rose" ? "Rosé" : "Blau";
+            const styleTxt = appStyleMode === "asymmetric" ? `Asymmetrisch (${appAsymIntensity}%)` : "Klassisch";
+            const iconTxt = appIconTheme === "rose" ? "Icon Rosé" : "Icon Blau";
             navDesignSummary.textContent = `${styleTxt} · ${selectedScribbles.length} Scribbles · ${iconTxt}`;
         }
     }
@@ -481,7 +480,6 @@ document.addEventListener("DOMContentLoaded", () => {
     const welcomeBigClockEl = document.getElementById("welcome-big-clock");
     const btnWelcomeAction = document.getElementById("btn-welcome-action");
     const welcomeActionTitle = document.getElementById("welcome-action-title");
-    const orbGestureHint = document.getElementById("orb-gesture-hint");
     const btnWelcomeMenu = document.getElementById("btn-welcome-menu");
 
     const welcomeStatusCard = document.getElementById("welcome-status-card");
@@ -563,36 +561,26 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function getStampStatusInfo() {
-        if (todayStatus !== "work") {
-            const lbl = statusLabels[todayStatus] || "Frei";
-            const hol = getHolidayName(getTodayStr());
-            const detail = (todayStatus === "holiday" && hol)
-                ? `🎉 ${hol}`
-                : (todayStatus === "free" ? "Frei" : "Soll gutgeschrieben");
-            return { state: "neutral", cardLabel: lbl, cardDetail: detail };
-        }
-
         const pS = getParsedStart();
         const pE = getParsedEnd();
         const lastSess = todaySessions.length > 0 ? todaySessions[todaySessions.length - 1] : null;
         const hasOpenSession = (lastSess && lastSess.start && (!lastSess.end || !lastSess.end.h)) || (pS && !pE);
 
         if (todayFinalized && !hasOpenSession) {
-            const untilStr = pE ? `${pE.h}:${pE.m}` : "";
-            return { state: "final", cardLabel: "Feierabend", cardDetail: untilStr ? `Ab ${untilStr}` : "Beendet" };
+            return { state: "final", cardLabel: "Feierabend", cardDetail: pE ? `${pE.h}:${pE.m}` : "" };
         }
 
         if (hasOpenSession) {
-            const sinceStr = pS ? `${pS.h}:${pS.m}` : (lastSess && lastSess.start ? `${format2(parseInt(lastSess.start.h, 10) || 0)}:${format2(parseInt(lastSess.start.m, 10) || 0)}` : "--:--");
-            return { state: "in", cardLabel: "Eingestempelt", cardDetail: `Seit ${sinceStr}` };
+            const sinceStr = pS ? `${pS.h}:${pS.m}` : (lastSess && lastSess.start ? `${format2(parseInt(lastSess.start.h, 10) || 0)}:${format2(parseInt(lastSess.start.m, 10) || 0)}` : "");
+            return { state: "in", cardLabel: "Eingestempelt", cardDetail: sinceStr ? `seit ${sinceStr}` : "" };
         }
 
         if (pE) {
             const untilStr = `${pE.h}:${pE.m}`;
-            return { state: "out", cardLabel: "Ausgestempelt", cardDetail: pS ? `${pS.h}:${pS.m} – ${untilStr}` : `Um ${untilStr}` };
+            return { state: "out", cardLabel: "Ausgestempelt", cardDetail: pS ? `${pS.h}:${pS.m} – ${untilStr}` : untilStr };
         }
 
-        return { state: "neutral", cardLabel: "Nicht eingestempelt", cardDetail: "Keine Stempelung" };
+        return { state: "neutral", cardLabel: "Nicht eingestempelt", cardDetail: "" };
     }
 
     function updateStampStatusUI() {
@@ -606,7 +594,13 @@ document.addEventListener("DOMContentLoaded", () => {
             else welcomeStatusCard.classList.add("is-neutral");
 
             welcomeStatusText.textContent = info.cardLabel;
-            welcomeStatusSub.textContent = info.cardDetail;
+            if (info.cardDetail) {
+                welcomeStatusSub.textContent = info.cardDetail;
+                welcomeStatusSub.style.display = "block";
+            } else {
+                welcomeStatusSub.textContent = "";
+                welcomeStatusSub.style.display = "none";
+            }
         }
 
         if (clockStatusCard && clockStatusLabel && clockStatusDetail) {
@@ -617,7 +611,13 @@ document.addEventListener("DOMContentLoaded", () => {
             else clockStatusCard.classList.add("is-neutral");
 
             clockStatusLabel.textContent = info.cardLabel;
-            clockStatusDetail.textContent = info.cardDetail;
+            if (info.cardDetail) {
+                clockStatusDetail.textContent = info.cardDetail;
+                clockStatusDetail.style.display = "block";
+            } else {
+                clockStatusDetail.textContent = "";
+                clockStatusDetail.style.display = "none";
+            }
         }
     }
 
@@ -632,24 +632,6 @@ document.addEventListener("DOMContentLoaded", () => {
         return cleanNet + deduct45;
     }
 
-    function computeTodaySollTargetStr() {
-        const pS = getParsedStart();
-        const sollTotalSecs = (sollHours * 3600) + (sollMinutes * 60);
-        if (!pS || sollTotalSecs <= 0 || todayStatus !== "work") return "--:--";
-
-        const stH = parseInt(pS.h, 10);
-        const stM = parseInt(pS.m, 10) || 0;
-        const stS = (todaySessions.length > 0 && todaySessions[0].start) ? (parseInt(todaySessions[0].start.s, 10) || 0) : 0;
-        const { totalGapSecs } = getSessionMetrics(null);
-        const smokeSecs = getTodaySmokeSecs();
-
-        const requiredPresSecs = getRequiredPresenceSecs(sollTotalSecs, smokeSecs);
-        const startDate = new Date();
-        startDate.setHours(stH, stM, stS, 0);
-        const targetDate = new Date(startDate.getTime() + (requiredPresSecs + totalGapSecs) * 1000);
-        return `${format2(targetDate.getHours())}:${format2(targetDate.getMinutes())}`;
-    }
-
     function updateWelcomeSollWidget() {
         if (!welcomeSollWidget) return;
         if (!sollWidgetEnabled || !welcomeOverlay.classList.contains("active")) {
@@ -662,7 +644,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const pS = getParsedStart();
         const sollTotalSecs = (sollHours * 3600) + (sollMinutes * 60);
-        if (!modeMatches || !pS || sollTotalSecs <= 0 || todayFinalized || todayStatus !== "work") {
+        if (!modeMatches || !pS || sollTotalSecs <= 0 || todayFinalized) {
             welcomeSollWidget.style.display = "none";
             return;
         }
@@ -678,8 +660,8 @@ document.addEventListener("DOMContentLoaded", () => {
         startDate.setHours(stH, stM, stS, 0);
         const targetDate = new Date(startDate.getTime() + (requiredPresSecs + totalGapSecs) * 1000);
 
-        wswBadge.textContent = "Soll um";
-        wswSollInfo.textContent = `${format2(sollHours)}:${format2(sollMinutes)}h`;
+        wswBadge.textContent = "Soll erreicht um";
+        wswSollInfo.textContent = `Soll ${format2(sollHours)}:${format2(sollMinutes)}h`;
         wswTargetTime.textContent = `${format2(targetDate.getHours())}:${format2(targetDate.getMinutes())}:${format2(targetDate.getSeconds())}`;
         welcomeSollWidget.style.display = "flex";
     }
@@ -694,7 +676,7 @@ document.addEventListener("DOMContentLoaded", () => {
             || (pauseWatcherMode === "go" && welcomeActionMode === "go")
             || (pauseWatcherMode === "come" && welcomeActionMode === "come");
 
-        if (!modeMatches || todayStatus !== "work") {
+        if (!modeMatches) {
             welcomePauseWidget.style.display = "none";
             return;
         }
@@ -736,15 +718,15 @@ document.addEventListener("DOMContentLoaded", () => {
         if (totalPresSecs <= limit30TargetSecs) {
             const remainingSecs = limit30TargetSecs - totalPresSecs;
             welcomePauseWidget.classList.remove("is-warner-45");
-            wpwBadge.textContent = "30m-Pause";
-            wpwLimitTime.textContent = addClock(limit30TargetSecs);
+            wpwBadge.textContent = "30-Min-Grenze";
+            wpwLimitTime.textContent = `bis ${addClock(limit30TargetSecs)}`;
             wpwCountdown.textContent = formatSecsToHhMmSs(remainingSecs);
             welcomePauseWidget.style.display = "flex";
         } else if (totalPresSecs >= start45PhaseSecs && totalPresSecs <= limit45TargetSecs) {
             const remainingSecs = limit45TargetSecs - totalPresSecs;
             welcomePauseWidget.classList.add("is-warner-45");
-            wpwBadge.textContent = "45m-Pause";
-            wpwLimitTime.textContent = addClock(limit45TargetSecs);
+            wpwBadge.textContent = "45er-Warner";
+            wpwLimitTime.textContent = `bis ${addClock(limit45TargetSecs)}`;
             wpwCountdown.textContent = formatSecsToHhMmSs(remainingSecs);
             welcomePauseWidget.style.display = "flex";
         } else welcomePauseWidget.style.display = "none";
@@ -788,7 +770,6 @@ document.addEventListener("DOMContentLoaded", () => {
         welcomeOverlay.classList.remove("orb-active");
         btnWelcomeAction.classList.remove("is-round-drag", "armed-finalize", "armed-cancel");
         btnWelcomeAction.style.transform = "";
-        if (orbGestureHint) orbGestureHint.style.display = "none";
         syncActionButtonVisuals();
     }
 
@@ -804,10 +785,6 @@ document.addEventListener("DOMContentLoaded", () => {
         btnWelcomeAction.classList.add("is-round-drag");
         btnWelcomeAction.classList.remove("armed-finalize", "armed-cancel");
         welcomeActionTitle.textContent = "Orb";
-        if (orbGestureHint) {
-            orbGestureHint.style.display = "inline-block";
-            orbGestureHint.textContent = "↑ Feierabend · ↓ Zurück";
-        }
         if ("vibrate" in navigator) {
             try { navigator.vibrate([12, 25, 16]); } catch (e) {}
         }
@@ -827,16 +804,9 @@ document.addEventListener("DOMContentLoaded", () => {
         btnWelcomeAction.classList.toggle("armed-finalize", orbArmedDecision === "finalize");
         btnWelcomeAction.classList.toggle("armed-cancel", orbArmedDecision === "cancel");
 
-        if (orbArmedDecision === "finalize") {
-            welcomeActionTitle.textContent = "Schluss";
-            if (orbGestureHint) orbGestureHint.textContent = "↑ Feierabend";
-        } else if (orbArmedDecision === "cancel") {
-            welcomeActionTitle.textContent = "Zurück";
-            if (orbGestureHint) orbGestureHint.textContent = "↓ Zurück";
-        } else {
-            welcomeActionTitle.textContent = "Orb";
-            if (orbGestureHint) orbGestureHint.textContent = "↑ Feierabend · ↓ Zurück";
-        }
+        if (orbArmedDecision === "finalize") welcomeActionTitle.textContent = "Schluss";
+        else if (orbArmedDecision === "cancel") welcomeActionTitle.textContent = "Zurück";
+        else welcomeActionTitle.textContent = "Orb";
 
         if (prevDecision !== orbArmedDecision && orbArmedDecision && "vibrate" in navigator) {
             try { navigator.vibrate(8); } catch (e) {}
@@ -1026,7 +996,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     /* =========================================================
-       VOLLBILD-ANSICHTEN: TAG / WOCHE / MENÜ
+       VOLLBILD-ANSICHTEN: TAG (UHR) / WOCHE / MENÜ
        ========================================================= */
     const viewsStage = document.getElementById("views-stage");
     const viewClock = document.getElementById("view-clock");
@@ -1049,16 +1019,13 @@ document.addEventListener("DOMContentLoaded", () => {
         if (targetView === "week") {
             iconViewWeek.style.display = "none";
             iconViewClock.style.display = "block";
-            toggleViewBtn.title = "Tag";
+            toggleViewBtn.title = "Uhr";
             buildWeekView();
         } else {
             iconViewWeek.style.display = "block";
             iconViewClock.style.display = "none";
             toggleViewBtn.title = "Woche";
-            if (targetView === "clock") {
-                syncTodayStatusUI();
-                calculateAllTimes();
-            }
+            if (targetView === "clock") calculateAllTimes();
         }
     }
 
@@ -1148,14 +1115,10 @@ document.addEventListener("DOMContentLoaded", () => {
     const isSmokerCheck = document.getElementById("isSmokerCheck");
     const smokeMinutesInput = document.getElementById("smokeMinutesInput");
     const smokerMinsWrap = document.getElementById("smokerMinsWrap");
-    const todaySmokeBar = document.getElementById("today-smoke-bar");
+    const smokeBar = document.getElementById("smoke-bar");
     const smokeCountDisplay = document.getElementById("smoke-count-display");
-    const smokeDeductSub = document.getElementById("smoke-deduct-sub");
     const lightnessSlider = document.getElementById("lightnessSlider");
     const lightnessVal = document.getElementById("lightnessVal");
-
-    const todayWorkArea = document.getElementById("today-work-area");
-    const todayNonworkNote = document.getElementById("today-nonwork-note");
 
     function populatePhraseSelect(selectEl, direction, currentVal) {
         if (!selectEl) return;
@@ -1260,7 +1223,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (window.applyAppIconTheme) window.applyAppIconTheme(appIconTheme);
         applyThemeColors(appHue, appLightness);
         applyKeyboardModeToInputs();
-        if (isSmoker) saveSessionsAndDay();
+        if (isSmoker) saveTodaySmokeData();
         updateSmokerUI();
         updateAccordionBadges();
         updateSettingsNavPreviews();
@@ -1430,8 +1393,8 @@ document.addEventListener("DOMContentLoaded", () => {
                     pauseNotifyEnabled = true;
                     pauseNotifyLeadMins = Math.min(60, Math.max(1, parseInt(pauseNotifyLeadInput ? pauseNotifyLeadInput.value : 10, 10) || 10));
                     showAppNotification(
-                        "Stempeluhr",
-                        `${pauseNotifyLeadMins}m vor 30m/45m`,
+                        "Pausen-Vorwarnung aktiv",
+                        `${pauseNotifyLeadMins} Min vor 30m/45m.`,
                         "pause-test"
                     );
                 }
@@ -1444,9 +1407,8 @@ document.addEventListener("DOMContentLoaded", () => {
     function updateSmokerUI() {
         if (smokerMinsWrap && isSmokerCheck) smokerMinsWrap.style.opacity = isSmokerCheck.checked ? "1" : "0.45";
         if (smokeMinutesInput && isSmokerCheck) smokeMinutesInput.disabled = !isSmokerCheck.checked;
-        if (todaySmokeBar) todaySmokeBar.style.display = (isSmoker || todaySmokeCount > 0) ? "flex" : "none";
-        if (smokeCountDisplay) smokeCountDisplay.textContent = `${todaySmokeCount}×`;
-        if (smokeDeductSub) smokeDeductSub.textContent = `${todaySmokeCount * smokeMinutesPerBreak}m (${smokeMinutesPerBreak}m)`;
+        if (smokeBar) smokeBar.style.display = isSmoker ? "grid" : "none";
+        if (smokeCountDisplay) smokeCountDisplay.textContent = `${todaySmokeCount}× (-${todaySmokeCount * smokeMinutesPerBreak}m)`;
     }
     if (isSmokerCheck) {
         isSmokerCheck.addEventListener("change", () => {
@@ -1456,98 +1418,30 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
+    function saveTodaySmokeData() {
+        const todayStr = getTodayStr();
+        const currentDay = getDayData(todayStr) || { status: 'work', startH: '', startM: '', endH: '', endM: '' };
+        currentDay.smokeCount = todaySmokeCount;
+        currentDay.smokeTotalMins = todaySmokeCount * smokeMinutesPerBreak;
+        currentDay.dayFinalized = todayFinalized;
+        saveDayData(todayStr, currentDay);
+    }
+
     on("btn-add-smoke", "click", () => {
         todaySmokeCount++;
         updateSmokerUI();
-        saveSessionsAndDay();
+        saveTodaySmokeData();
         calculateAllTimes();
     });
     on("btn-sub-smoke", "click", () => {
         if (todaySmokeCount > 0) {
             todaySmokeCount--;
             updateSmokerUI();
-            saveSessionsAndDay();
+            saveTodaySmokeData();
             calculateAllTimes();
         }
     });
 
-    /* TAGESSTATUS & AKTIONEN AUF DER TAGESSEITE */
-    function syncTodayStatusUI() {
-        document.querySelectorAll("#today-status-chips .day-status-chip").forEach((chip) => {
-            chip.classList.toggle("selected", chip.getAttribute("data-status") === todayStatus);
-        });
-        if (todayWorkArea) todayWorkArea.style.display = todayStatus === "work" ? "block" : "none";
-        if (todayNonworkNote) todayNonworkNote.style.display = todayStatus === "work" ? "none" : "block";
-    }
-
-    document.querySelectorAll("#today-status-chips .day-status-chip").forEach((chip) => {
-        chip.addEventListener("click", () => {
-            closeCustomKeypad();
-            todayStatus = chip.getAttribute("data-status") || "work";
-            syncTodayStatusUI();
-            saveSessionsAndDay();
-            calculateAllTimes();
-            updateAmpelPill();
-        });
-    });
-
-    on("btn-today-add-block", "click", () => {
-        closeCustomKeypad();
-        todayStatus = "work";
-        syncTodayStatusUI();
-        if (todaySessions.length === 0) {
-            const pS = getParsedStart();
-            const pE = getParsedEnd();
-            if (pS) {
-                todaySessions.push({
-                    start: { h: pS.h, m: pS.m, s: "00" },
-                    end: pE ? { h: pE.h, m: pE.m, s: "00" } : { h: "12", m: "00", s: "00" }
-                });
-            } else {
-                todaySessions.push({
-                    start: { h: "07", m: "30", s: "00" },
-                    end: { h: "12", m: "00", s: "00" }
-                });
-            }
-        } else {
-            const last = todaySessions[todaySessions.length - 1];
-            if (!last.end || !last.end.h) {
-                last.end = { h: "12", m: "00", s: "00" };
-            }
-        }
-        todaySessions.push({
-            start: { h: "12", m: "30", s: "00" },
-            end: { h: "16", m: "00", s: "00" }
-        });
-        syncInputsFromSessions();
-        saveSessionsAndDay();
-        calculateAllTimes();
-    });
-
-    function clearTodayRecordDirect() {
-        closeCustomKeypad();
-        const todayStr = getTodayStr();
-        const hol = getHolidayName(todayStr);
-        const dow = new Date().getDay();
-        todayStatus = hol ? "holiday" : ((dow === 0 || dow === 6) ? "free" : "work");
-        todaySessions = [];
-        todaySmokeCount = 0;
-        todayFinalized = false;
-        storageRemove("savedTodaySessions");
-        storageRemove("day_" + todayStr);
-        syncTodayStatusUI();
-        updateSmokerUI();
-        syncInputsFromSessions();
-        renderSessionsBox();
-        welcomeActionMode = getLogicalNextMode();
-        syncActionButtonVisuals();
-        calculateAllTimes();
-        updateAmpelPill();
-    }
-
-    on("btn-reset-today", "click", clearTodayRecordDirect);
-
-    syncTodayStatusUI();
     updateSmokerUI();
     updateAccordionBadges();
     updateSettingsNavPreviews();
@@ -1684,14 +1578,14 @@ document.addEventListener("DOMContentLoaded", () => {
     on("btn-force-update", "click", async () => {
         const btn = document.getElementById("btn-force-update");
         if (btn) {
-            btn.textContent = "↻ ...";
+            btn.textContent = "Suche...";
             btn.disabled = true;
         }
         await forceAppReload();
     });
 
     /* =========================================================
-       GLOBALE ZAHLENTASTATUR-ENGINE (SAFARI-STABIL)
+       GLOBALE ZAHLENTASTATUR-ENGINE
        ========================================================= */
     const startTimePill = document.getElementById("startTimePill");
     const endTimePill = document.getElementById("endTimePill");
@@ -1865,21 +1759,21 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     registerKeypadInput(startTimePill, {
-        mode: "hhmm", label: "Kommen", nextEl: endTimePill,
+        mode: "hhmm", label: "Kommen (hh:mm)", nextEl: endTimePill,
         onCommit: (_, fin) => { if (fin) onManualTimeInputChange(); calculateAllTimes(); }
     });
 
     registerKeypadInput(endTimePill, {
-        mode: "hhmm", label: "Gehen",
+        mode: "hhmm", label: "Gehen (hh:mm)",
         onCommit: (_, fin) => { if (fin) onManualTimeInputChange(); calculateAllTimes(); }
     });
 
-    registerKeypadInput(sollHoursInput, { mode: "number", label: "Soll h", min: 0, max: 24, step: 1, nextEl: sollMinutesInput, onCommit: () => persistAllSettings() });
-    registerKeypadInput(sollMinutesInput, { mode: "number", label: "Soll m", min: 0, max: 59, step: 5, onCommit: () => persistAllSettings() });
-    registerKeypadInput(pauseNotifyLeadInput, { mode: "number", label: "Push m", min: 1, max: 60, step: 5, onCommit: () => persistAllSettings() });
-    registerKeypadInput(smokeMinutesInput, { mode: "number", label: "Raucher m", min: 1, max: 60, step: 1, onCommit: () => persistAllSettings() });
-    registerKeypadInput(glzBaseInput, { mode: "number", label: "GLZ h", min: -200, max: 300, step: 0.5, allowDecimal: true, allowNegative: true, onCommit: () => persistAllSettings() });
-    registerKeypadInput(weeklyHoursInput, { mode: "number", label: "Woche h", min: 1, max: 48, step: 0.5, allowDecimal: true, onCommit: () => persistAllSettings() });
+    registerKeypadInput(sollHoursInput, { mode: "number", label: "Soll-Stunden (0–24)", min: 0, max: 24, step: 1, nextEl: sollMinutesInput, onCommit: () => persistAllSettings() });
+    registerKeypadInput(sollMinutesInput, { mode: "number", label: "Soll-Minuten (0–59)", min: 0, max: 59, step: 5, onCommit: () => persistAllSettings() });
+    registerKeypadInput(pauseNotifyLeadInput, { mode: "number", label: "Vorwarnung (Minuten)", min: 1, max: 60, step: 5, onCommit: () => persistAllSettings() });
+    registerKeypadInput(smokeMinutesInput, { mode: "number", label: "Minuten pro Raucherpause", min: 1, max: 60, step: 1, onCommit: () => persistAllSettings() });
+    registerKeypadInput(glzBaseInput, { mode: "number", label: "GLZ-Startsaldo (h)", min: -200, max: 300, step: 0.5, allowDecimal: true, allowNegative: true, onCommit: () => persistAllSettings() });
+    registerKeypadInput(weeklyHoursInput, { mode: "number", label: "Wochenstunden (1–48)", min: 1, max: 48, step: 0.5, allowDecimal: true, onCommit: () => persistAllSettings() });
 
     on("keypad-close-btn", "click", (e) => {
         e.stopPropagation();
@@ -2003,7 +1897,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!t || t.h === "" || isNaN(parseInt(t.h, 10))) return null;
         return (parseInt(t.h, 10) * 3600) + ((parseInt(t.m, 10) || 0) * 60) + (parseInt(t.s, 10) || 0);
     }
-    const formatTimeObjShort = (t) => (!t || t.h === "") ? "--:--" : `${format2(parseInt(t.h, 10))}:${format2(parseInt(t.m, 10) || 0)}`;
+    const formatTimeObjWithSecs = (t) => (!t || t.h === "") ? "--:--" : `${format2(parseInt(t.h, 10))}:${format2(parseInt(t.m, 10) || 0)}:${format2(parseInt(t.s, 10) || 0)}`;
     function getNowSecsOfDay() {
         const now = new Date();
         return (now.getHours() * 3600) + (now.getMinutes() * 60) + now.getSeconds();
@@ -2027,7 +1921,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function computePauseBoundaryTimes() {
         const pS = getParsedStart();
-        if (!pS) return { limit30Time: "", limit45Time: "", limit30Short: "--:--", limit45Short: "--:--" };
+        if (!pS) return { limit30Time: "", limit45Time: "" };
         const hours = parseInt(pS.h, 10);
         const minutes = parseInt(pS.m, 10) || 0;
         const seconds = (todaySessions.length > 0 && todaySessions[0].start) ? (parseInt(todaySessions[0].start.s, 10) || 0) : 0;
@@ -2036,22 +1930,14 @@ document.addEventListener("DOMContentLoaded", () => {
         startTime.setHours(hours, minutes, seconds, 0);
         const addS = (s) => new Date(startTime.getTime() + (s + totalGapSecs) * 1000);
         const formatT = (d) => `${format2(d.getHours())}:${format2(d.getMinutes())}:${format2(d.getSeconds())}`;
-        const formatShort = (d) => `${format2(d.getHours())}:${format2(d.getMinutes())}`;
-        const d30 = addS(6 * 3600 + 30 * 60);
-        const d45 = addS(9 * 3600 + 45 * 60);
-        return {
-            limit30Time: formatT(d30),
-            limit45Time: formatT(d45),
-            limit30Short: formatShort(d30),
-            limit45Short: formatShort(d45)
-        };
+        return { limit30Time: formatT(addS(6 * 3600 + 30 * 60)), limit45Time: formatT(addS(9 * 3600 + 45 * 60)) };
     }
 
     function checkPauseNotifications() {
         if (!pauseNotifyEnabled || !("Notification" in window) || Notification.permission !== "granted") return;
         const parsedS = getParsedStart();
         const parsedE = getParsedEnd();
-        if (!parsedS || parsedE || todayStatus !== "work") return;
+        if (!parsedS || parsedE) return;
 
         const stH = parseInt(parsedS.h, 10);
         const stM = parseInt(parsedS.m, 10) || 0;
@@ -2075,7 +1961,8 @@ document.addEventListener("DOMContentLoaded", () => {
             const key30 = `notified_p30_${todayStr}`;
             if (!storageGet(key30)) {
                 storageSet(key30, "1");
-                showAppNotification("30m-Pause", `Ab ${limit30Time}`, "pause-30");
+                const remMins = Math.max(0, Math.ceil((limit30Secs - totalPresSecs) / 60));
+                showAppNotification("30-Min-Pause", remMins > 0 ? `In ${remMins} Min (${limit30Time}).` : `Grenze ${limit30Time} erreicht.`, "pause-30");
             }
         }
 
@@ -2084,35 +1971,10 @@ document.addEventListener("DOMContentLoaded", () => {
             const key45 = `notified_p45_${todayStr}`;
             if (!storageGet(key45)) {
                 storageSet(key45, "1");
-                showAppNotification("45m-Pause", `Ab ${limit45Time}`, "pause-45");
+                const remMins = Math.max(0, Math.ceil((limit45Secs - totalPresSecs) / 60));
+                showAppNotification("45-Min-Pause", remMins > 0 ? `In ${remMins} Min (${limit45Time}).` : `Grenze ${limit45Time} erreicht.`, "pause-45");
             }
         }
-    }
-
-    function openInlineSessionEditor(idx, field) {
-        const sess = todaySessions[idx];
-        if (!sess) return;
-        const proxyInp = document.createElement("input");
-        proxyInp.type = "text";
-        proxyInp.value = field === "start" ? formatTimeObjShort(sess.start) : (sess.end ? formatTimeObjShort(sess.end) : "");
-        if (proxyInp.value === "--:--") proxyInp.value = "";
-        openGlobalKeypad({
-            el: proxyInp,
-            mode: "hhmm",
-            label: `#${idx + 1} ${field === "start" ? "Kommen" : "Gehen"}`,
-            onCommit: (inp, fin) => {
-                if (!fin) return;
-                const parsed = parseHhMmString(inp.value);
-                if (field === "start") {
-                    if (parsed) sess.start = { h: parsed.h, m: parsed.m, s: "00" };
-                } else {
-                    sess.end = parsed ? { h: parsed.h, m: parsed.m, s: "00" } : null;
-                }
-                syncInputsFromSessions();
-                saveSessionsAndDay();
-                calculateAllTimes();
-            }
-        });
     }
 
     function renderSessionsBox() {
@@ -2123,32 +1985,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const hasOpenLast = !todaySessions[todaySessions.length - 1].end;
         const { totalPresSecs, totalGapSecs } = getSessionMetrics(hasOpenLast ? getNowSecsOfDay() : null);
-        if (sessionsPresSum) sessionsPresSum.textContent = `${format2(Math.floor(totalPresSecs / 3600))}:${format2(Math.floor((totalPresSecs % 3600) / 60))} h`;
+        if (sessionsPresSum) sessionsPresSum.textContent = `Anwesenheit: ${format2(Math.floor(totalPresSecs / 3600))}:${format2(Math.floor((totalPresSecs % 3600) / 60))} h`;
 
         todaySessions.forEach((sess, idx) => {
             const row = document.createElement("div");
             row.className = "session-item";
-            const startStr = formatTimeObjShort(sess.start);
-            const endStr = sess.end ? formatTimeObjShort(sess.end) : "...";
-            row.innerHTML = `
-                <div class="session-item-times">
-                    <strong>#${idx + 1}</strong>
-                    <button type="button" class="session-inline-pill" data-blk-idx="${idx}" data-blk-field="start">${startStr}</button>
-                    <span>–</span>
-                    <button type="button" class="session-inline-pill" data-blk-idx="${idx}" data-blk-field="end">${endStr}</button>
-                </div>
-                <button type="button" class="session-del-btn" data-idx="${idx}" title="Löschen">×</button>
-            `;
+            const endStr = sess.end ? formatTimeObjWithSecs(sess.end) : "läuft...";
+            row.innerHTML = `<span><strong>#${idx + 1}:</strong> ${formatTimeObjWithSecs(sess.start)} – ${endStr}</span><button type="button" class="session-del-btn" data-idx="${idx}" aria-label="Block entfernen">×</button>`;
             sessionsList.appendChild(row);
-        });
-
-        sessionsList.querySelectorAll(".session-inline-pill").forEach(pillBtn => {
-            pillBtn.addEventListener("click", (e) => {
-                e.stopPropagation();
-                const idx = parseInt(pillBtn.getAttribute("data-blk-idx"), 10);
-                const field = pillBtn.getAttribute("data-blk-field");
-                openInlineSessionEditor(idx, field);
-            });
         });
 
         sessionsList.querySelectorAll(".session-del-btn").forEach(btn => {
@@ -2163,7 +2007,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (sessionsBreakInfo && sessionsGapSum) {
             if (totalGapSecs > 0) {
                 sessionsBreakInfo.style.display = "flex";
-                sessionsGapSum.textContent = `${Math.round(totalGapSecs / 60)}m`;
+                sessionsGapSum.textContent = `${Math.round(totalGapSecs / 60)} min`;
             } else sessionsBreakInfo.style.display = "none";
         }
     }
@@ -2184,9 +2028,7 @@ document.addEventListener("DOMContentLoaded", () => {
         else storageRemove("savedTodaySessions");
 
         const dow = new Date().getDay();
-        const isWeekend = (dow === 0 || dow === 6);
-
-        if (todaySessions.length === 0 && todaySmokeCount === 0 && !todayFinalized && isWeekend && todayStatus === "free") {
+        if (todaySessions.length === 0 && todaySmokeCount === 0 && !todayFinalized && (dow === 0 || dow === 6)) {
             storageRemove("day_" + todayStr);
             return;
         }
@@ -2194,16 +2036,14 @@ document.addEventListener("DOMContentLoaded", () => {
         const pS = getParsedStart();
         const pE = getParsedEnd();
         const { totalPresSecs } = getSessionMetrics(null);
-        let currentDay = getDayData(todayStr) || { status: todayStatus };
-        currentDay.status = todayStatus;
+        let currentDay = getDayData(todayStr) || { status: 'work' };
+        if (todaySessions.length > 0 && currentDay.status === 'free') currentDay.status = 'work';
         currentDay.startH = pS ? pS.h : '';
         currentDay.startM = pS ? pS.m : '';
         currentDay.endH = pE ? pE.h : '';
         currentDay.endM = pE ? pE.m : '';
         currentDay.sessions = todaySessions;
         currentDay.customPresSecs = totalPresSecs > 0 ? totalPresSecs : null;
-        currentDay.smokeCount = todaySmokeCount;
-        currentDay.smokeTotalMins = todaySmokeCount * smokeMinutesPerBreak;
         currentDay.dayFinalized = todayFinalized;
         saveDayData(todayStr, currentDay);
     }
@@ -2212,10 +2052,6 @@ document.addEventListener("DOMContentLoaded", () => {
         const pS = getParsedStart();
         const pE = getParsedEnd();
         if (!pS && !pE) { todaySessions = []; saveSessionsAndDay(); return; }
-        if (todayStatus !== "work") {
-            todayStatus = "work";
-            syncTodayStatusUI();
-        }
         const startObj = pS ? { h: pS.h, m: pS.m, s: "00" } : null;
         const endObj = pE ? { h: pE.h, m: pE.m, s: "00" } : null;
 
@@ -2234,6 +2070,22 @@ document.addEventListener("DOMContentLoaded", () => {
         saveSessionsAndDay();
     }
 
+    on("btn-clock-add-block", "click", () => {
+        const lastSess = todaySessions[todaySessions.length - 1];
+        const startObj = (lastSess && lastSess.end && lastSess.end.h !== "")
+            ? { h: lastSess.end.h, m: lastSess.end.m || "00", s: "00" }
+            : { h: "12", m: "30", s: "00" };
+        const endObj = { h: "16", m: "00", s: "00" };
+
+        if (todaySessions.length === 0 && (!startTimePill || !startTimePill.value.trim())) {
+            todaySessions.push({ start: { h: "08", m: "00", s: "00" }, end: { h: "12", m: "00", s: "00" } });
+        }
+        todaySessions.push({ start: startObj, end: endObj });
+        syncInputsFromSessions();
+        saveSessionsAndDay();
+        calculateAllTimes();
+    });
+
     function applyPhraseForDirection(direction, allowRotationStep) {
         if (!phrasesEnabled) {
             updateWelcomeGreetingText(resolveCurrentPhraseText(direction, false));
@@ -2248,8 +2100,6 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function triggerStampComeNow() {
-        todayStatus = "work";
-        syncTodayStatusUI();
         todayFinalized = false;
         const now = new Date();
         const tObj = { h: format2(now.getHours()), m: format2(now.getMinutes()), s: format2(now.getSeconds()) };
@@ -2332,7 +2182,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (btnWelcomeMenu) btnWelcomeMenu.addEventListener("click", closeWelcomeScreen);
 
-    const getTodaySmokeSecs = () => todaySmokeCount * smokeMinutesPerBreak * 60;
+    const getTodaySmokeSecs = () => isSmoker ? todaySmokeCount * smokeMinutesPerBreak * 60 : 0;
 
     function getDeductionDetails(totalPresSecs, smokeSecs) {
         let legalPauseSecs = 0;
@@ -2342,29 +2192,16 @@ document.addEventListener("DOMContentLoaded", () => {
         return { netSecs: Math.max(0, totalPresSecs - totalDeductSecs), totalDeductSecs };
     }
 
-    function updateTodayForecastCard() {
-        const sollTargetEl = document.getElementById("today-soll-target");
-        const pauseLimitsEl = document.getElementById("today-pause-limits");
-        if (!sollTargetEl || !pauseLimitsEl) return;
-
-        if (todayStatus !== "work" || !getParsedStart()) {
-            sollTargetEl.textContent = "--:--";
-            pauseLimitsEl.textContent = "--:-- / --:--";
-            return;
-        }
-        sollTargetEl.textContent = computeTodaySollTargetStr();
-        const { limit30Short, limit45Short } = computePauseBoundaryTimes();
-        pauseLimitsEl.textContent = `${limit30Short} / ${limit45Short}`;
-    }
-
     function calculateAllTimes() {
         updateStampStatusUI();
         calculateWorkingTime();
-        updateTodayForecastCard();
         updateWelcomeWidgets();
     }
 
     function calculateWorkingTime() {
+        const pS = getParsedStart();
+        const pE = getParsedEnd();
+
         const labelDec = document.getElementById("label-decimal-time");
         const labelOver = document.getElementById("label-overtime");
         const decOutputEl = document.getElementById("output-decimal-time");
@@ -2372,26 +2209,6 @@ document.addEventListener("DOMContentLoaded", () => {
         const overOutputEl = document.getElementById("output-overtime");
 
         if (!labelDec || !labelOver || !decOutputEl || !pauseHintEl || !overOutputEl) return;
-
-        const dow = new Date().getDay();
-        const isWeekend = (dow === 0 || dow === 6);
-        const daySollSecs = isWeekend ? 0 : ((sollHours * 3600) + (sollMinutes * 60));
-
-        if (todayStatus !== "work") {
-            labelDec.textContent = "Gutschrift (h)";
-            labelOver.textContent = "+/-";
-            const creditedSecs = (todayStatus === "vacation" || todayStatus === "sick" || todayStatus === "holiday") ? daySollSecs : 0;
-            decOutputEl.textContent = (creditedSecs / 3600).toFixed(2);
-            pauseHintEl.style.display = "none";
-            const overSecs = creditedSecs - daySollSecs;
-            const sign = overSecs < 0 ? "-" : "+";
-            const aSecs = Math.abs(overSecs);
-            overOutputEl.textContent = `${sign}${format2(Math.floor(aSecs / 3600))}:${format2(Math.floor((aSecs % 3600) / 60))}`;
-            return;
-        }
-
-        const pS = getParsedStart();
-        const pE = getParsedEnd();
 
         if (!pS) {
             labelDec.textContent = "Dezimal (h)";
@@ -2412,8 +2229,8 @@ document.addEventListener("DOMContentLoaded", () => {
         let endSecs;
         if (isLiveRunning) {
             endSecs = getNowSecsOfDay();
-            labelDec.innerHTML = `<span class="live-dot"></span>Netto`;
-            labelOver.innerHTML = `<span class="live-dot"></span>+/-`;
+            labelDec.innerHTML = `<span class="live-dot"></span>Bisher (Netto)`;
+            labelOver.innerHTML = `<span class="live-dot"></span>Bis Soll (+/-)`;
         } else if (pE) {
             const enH = parseInt(pE.h, 10);
             const enM = parseInt(pE.m, 10) || 0;
@@ -2429,7 +2246,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         if (endSecs < startSecs) {
-            decOutputEl.textContent = isLiveRunning ? "00:00 h" : "Fehler";
+            decOutputEl.textContent = isLiveRunning ? "00:00 h" : "Ungültig";
             pauseHintEl.style.display = "none";
             overOutputEl.textContent = "-";
             return;
@@ -2442,7 +2259,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         const { netSecs, totalDeductSecs } = getDeductionDetails(totalPresSecs, getTodaySmokeSecs());
-        const overSecs = netSecs - daySollSecs;
+        const overSecs = netSecs - ((sollHours * 3600) + (sollMinutes * 60));
 
         const sign = overSecs < 0 ? "-" : "+";
         const aSecs = Math.abs(overSecs);
@@ -2451,15 +2268,12 @@ document.addEventListener("DOMContentLoaded", () => {
         if (isLiveRunning) {
             decOutputEl.textContent = `${format2(Math.floor(netSecs / 3600))}:${format2(Math.floor((netSecs % 3600) / 60))} h`;
             if (totalDeductSecs > 0) {
-                pauseHintEl.textContent = `-${Math.round(totalDeductSecs / 60)}m Pause`;
+                pauseHintEl.textContent = `inkl. -${Math.round(totalDeductSecs / 60)}m Pause`;
                 pauseHintEl.style.display = "block";
             } else pauseHintEl.style.display = "none";
         } else {
             decOutputEl.textContent = (netSecs / 3600).toFixed(2);
-            if (totalDeductSecs > 0) {
-                pauseHintEl.textContent = `-${Math.round(totalDeductSecs / 60)}m Pause`;
-                pauseHintEl.style.display = "block";
-            } else pauseHintEl.style.display = "none";
+            pauseHintEl.style.display = "none";
         }
     }
 
@@ -2572,21 +2386,21 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (gesamtSaldo >= gruenMin && gesamtSaldo <= gruenMax) {
             statusClass = "ampel-gruen";
-            infoText = `Grün · ${fmtPlain(gruenMax - gesamtSaldo)}h`;
+            infoText = `Grün · noch ${fmtPlain(gruenMax - gesamtSaldo)}h bis Gelb`;
         } else if ((gesamtSaldo > gruenMax && gesamtSaldo <= gelbMax) || (gesamtSaldo < gruenMin && gesamtSaldo >= gelbMin)) {
             statusClass = "ampel-gelb";
             infoText = gesamtSaldo > gruenMax
-                ? `Gelb · ${fmtPlain(gelbMax - gesamtSaldo)}h`
-                : `Gelb · ${fmtPlain(gesamtSaldo - gelbMin)}h`;
+                ? `Gelb · noch ${fmtPlain(gelbMax - gesamtSaldo)}h bis Rot`
+                : `Gelb (Minus) · noch ${fmtPlain(gesamtSaldo - gelbMin)}h Puffer`;
         } else {
             statusClass = "ampel-rot";
             infoText = gesamtSaldo > rotMax
-                ? `Rot > ${rotMax.toFixed(0)}h`
-                : "Rot";
+                ? `Rot (> ${rotMax.toFixed(0)}h Max!)`
+                : (gesamtSaldo < gelbMin ? `Rot (Minus-Grenze!)` : `Rot · Rückführung nötig`);
         }
 
         pill.classList.add(statusClass);
-        pillText.textContent = `GLZ ${fmtSigned(gesamtSaldo)}h · ${infoText}`;
+        pillText.textContent = `GLZ: ${fmtSigned(gesamtSaldo)}h (${infoText})`;
     }
 
     const statusLabels = { work: "Arbeit", vacation: "Urlaub", sick: "Krank", holiday: "Feiertag", free: "Frei" };
@@ -2615,12 +2429,12 @@ document.addEventListener("DOMContentLoaded", () => {
         const satDate = new Date(monday); satDate.setDate(monday.getDate() + 5);
         currentWeekSatStr = `${satDate.getFullYear()}-${format2(satDate.getMonth() + 1)}-${format2(satDate.getDate())}`;
         const quickSatEl = document.getElementById("quick-sat-date");
-        if (quickSatEl) quickSatEl.textContent = `${format2(satDate.getDate())}.${format2(satDate.getMonth() + 1)}.`;
+        if (quickSatEl) quickSatEl.textContent = `${format2(satDate.getDate())}.${format2(satDate.getMonth() + 1)}.${satDate.getFullYear()}`;
 
         const sunDate = new Date(monday); sunDate.setDate(monday.getDate() + 6);
         currentWeekSunStr = `${sunDate.getFullYear()}-${format2(sunDate.getMonth() + 1)}-${format2(sunDate.getDate())}`;
         const quickSunEl = document.getElementById("quick-sun-date");
-        if (quickSunEl) quickSunEl.textContent = `${format2(sunDate.getDate())}.${format2(sunDate.getMonth() + 1)}.`;
+        if (quickSunEl) quickSunEl.textContent = `${format2(sunDate.getDate())}.${format2(sunDate.getMonth() + 1)}.${sunDate.getFullYear()}`;
 
         if (backfillDateInput) backfillDateInput.value = currentWeekSatStr;
         if (backfillModal) backfillModal.classList.add("active");
@@ -2639,7 +2453,6 @@ document.addEventListener("DOMContentLoaded", () => {
     const dayEditorModal = document.getElementById("day-editor-modal");
     const dayEditorTitle = document.getElementById("day-editor-title");
     const dayEditorWorkArea = document.getElementById("day-editor-work-area");
-    const dayEditorNonWorkNote = document.getElementById("day-editor-nonwork-note");
     const dayEditorBlocksList = document.getElementById("day-editor-blocks-list");
     const editorSmokeVal = document.getElementById("editor-smoke-val");
     let editingDateStr = null, editingDraft = null;
@@ -2684,12 +2497,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (editingDraft.status !== "work") {
             if (dayEditorWorkArea) dayEditorWorkArea.style.display = "none";
-            if (dayEditorNonWorkNote) dayEditorNonWorkNote.style.display = "block";
             return;
         }
 
         if (dayEditorWorkArea) dayEditorWorkArea.style.display = "block";
-        if (dayEditorNonWorkNote) dayEditorNonWorkNote.style.display = "none";
         if (editorSmokeVal) editorSmokeVal.textContent = `${editingDraft.smokeCount}×`;
         if (!dayEditorBlocksList) return;
         dayEditorBlocksList.innerHTML = "";
@@ -2706,17 +2517,17 @@ document.addEventListener("DOMContentLoaded", () => {
 
             card.innerHTML = `
                 <div class="editor-block-header">
-                    <span>Block #${idx + 1}</span>
-                    ${editingDraft.sessions.length > 1 ? `<button type="button" class="editor-block-del" data-del-idx="${idx}">×</button>` : ''}
+                    <span>Zeitblock #${idx + 1}</span>
+                    ${editingDraft.sessions.length > 1 ? `<button type="button" class="editor-block-del" data-del-idx="${idx}">Entfernen</button>` : ''}
                 </div>
                 <div class="editor-time-row">
                     <div class="editor-time-col">
-                        <span class="lbl">K</span>
-                        <input type="text" inputmode="none" readonly class="ed-start keypad-bound-input editor-hhmm-input" value="${startStr}" placeholder="hh:mm" aria-label="Block ${idx + 1} Kommen">
+                        <span class="lbl">Kommen</span>
+                        <input type="text" inputmode="none" readonly class="ed-start keypad-bound-input editor-hhmm-input" value="${startStr}" placeholder="hh:mm" aria-label="Block ${idx + 1} Kommen hh:mm">
                     </div>
                     <div class="editor-time-col">
-                        <span class="lbl">G</span>
-                        <input type="text" inputmode="none" readonly class="ed-end keypad-bound-input editor-hhmm-input" value="${endStr}" placeholder="hh:mm" aria-label="Block ${idx + 1} Gehen">
+                        <span class="lbl">Gehen</span>
+                        <input type="text" inputmode="none" readonly class="ed-end keypad-bound-input editor-hhmm-input" value="${endStr}" placeholder="hh:mm" aria-label="Block ${idx + 1} Gehen hh:mm">
                     </div>
                 </div>
             `;
@@ -2757,8 +2568,8 @@ document.addEventListener("DOMContentLoaded", () => {
                 }
             };
 
-            registerKeypadInput(startInp, { mode: "hhmm", label: `#${idx + 1} K`, nextEl: endInp, onCommit: (_, fin) => syncBlockFromInputs(fin) });
-            registerKeypadInput(endInp, { mode: "hhmm", label: `#${idx + 1} G`, onCommit: (_, fin) => syncBlockFromInputs(fin) });
+            registerKeypadInput(startInp, { mode: "hhmm", label: `#${idx + 1} Kommen (hh:mm)`, nextEl: endInp, onCommit: (_, fin) => syncBlockFromInputs(fin) });
+            registerKeypadInput(endInp, { mode: "hhmm", label: `#${idx + 1} Gehen (hh:mm)`, onCommit: (_, fin) => syncBlockFromInputs(fin) });
         });
 
         applyKeyboardModeToInputs();
@@ -2788,18 +2599,15 @@ document.addEventListener("DOMContentLoaded", () => {
         editingDraft.smokeCount--;
         if (editorSmokeVal) editorSmokeVal.textContent = `${editingDraft.smokeCount}×`;
     });
+
     on("btn-reset-day-editor", "click", () => {
         if (!editingDateStr) return;
         const targetDate = editingDateStr;
         storageRemove("day_" + targetDate);
         if (targetDate === getTodayStr()) {
-            const hol = getHolidayName(targetDate);
-            const dow = new Date().getDay();
-            todayStatus = hol ? "holiday" : ((dow === 0 || dow === 6) ? "free" : "work");
             todaySessions = [];
             todaySmokeCount = 0;
             todayFinalized = false;
-            syncTodayStatusUI();
             updateSmokerUI();
             syncInputsFromSessions();
             renderSessionsBox();
@@ -2838,11 +2646,9 @@ document.addEventListener("DOMContentLoaded", () => {
         else saveDayData(editingDateStr, editingDraft);
 
         if (editingDateStr === getTodayStr()) {
-            todayStatus = editingDraft.status || "work";
             todaySessions = JSON.parse(JSON.stringify(validSessions));
             todaySmokeCount = editingDraft.smokeCount || 0;
             todayFinalized = !!editingDraft.dayFinalized;
-            syncTodayStatusUI();
             updateSmokerUI();
             syncInputsFromSessions();
             renderSessionsBox();
@@ -2887,13 +2693,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (lblWorked && lblTotal && outWorked && outTotal) {
             if (isLiveNow) {
-                lblWorked.innerHTML = `<span class="live-dot"></span>Ist`;
-                lblTotal.innerHTML = `<span class="live-dot"></span>Saldo`;
+                lblWorked.innerHTML = `<span class="live-dot"></span>Geleistet (Live)`;
+                lblTotal.innerHTML = `<span class="live-dot"></span>Wochen-Saldo`;
                 outWorked.textContent = fmtHMS(totalCreditedSecs);
                 outTotal.textContent = `${sign}${fmtHMS(absDiffSecs)}`;
             } else {
-                lblWorked.textContent = "Ist";
-                lblTotal.textContent = "Saldo";
+                lblWorked.textContent = "Geleistet (Ist)";
+                lblTotal.textContent = "Wochen-Saldo";
                 outWorked.textContent = fmtHM(totalCreditedSecs);
                 outTotal.textContent = `${sign}${fmtHM(absDiffSecs)}`;
             }
@@ -2906,11 +2712,6 @@ document.addEventListener("DOMContentLoaded", () => {
         const container = document.getElementById("week-days-container");
         if (!container) return;
         container.innerHTML = "";
-
-        if (viewWeek) {
-            viewWeek.classList.toggle("is-next-week", weekOffset > 0);
-            viewWeek.classList.toggle("is-prev-week", weekOffset < 0);
-        }
 
         const todayStr = getTodayStr();
         const refDate = new Date();
@@ -2961,14 +2762,14 @@ document.addEventListener("DOMContentLoaded", () => {
             if (saved.status === 'work') {
                 if (hasStart || hasEnd) {
                     const sFmt = hasStart ? `${format2(Number(saved.startH))}:${format2(Number(saved.startM || 0))}` : '--:--';
-                    const eFmt = hasEnd ? `${format2(Number(saved.endH))}:${format2(Number(saved.endM || 0))}` : (saved.dayFinalized ? 'Ende' : '...');
+                    const eFmt = hasEnd ? `${format2(Number(saved.endH))}:${format2(Number(saved.endM || 0))}` : (saved.dayFinalized ? 'schluss' : 'läuft...');
                     middleHtml = `<div class="day-time-display">${sFmt} – ${eFmt}</div>`;
                 } else middleHtml = `<div class="day-time-display empty">--:-- – --:--</div>`;
             } else if (saved.status === 'holiday') {
                 middleHtml = `<div class="day-status-note">🎉 ${holidayName || 'Feiertag'}</div>`;
             } else if (saved.status === 'vacation' || saved.status === 'sick') {
-                middleHtml = `<div class="day-status-note">Soll</div>`;
-            } else middleHtml = `<div class="day-status-note">Frei</div>`;
+                middleHtml = `<div class="day-status-note">Soll gutgeschrieben</div>`;
+            } else middleHtml = `<div class="day-status-note">${(isSaturday || isSunday) ? 'Wochenende (frei)' : 'Gleitzeitabbau'}</div>`;
 
             row.innerHTML = `<div class="day-label"><strong>${dayShort[i]}</strong><span>${dateShort}${smokeSub}${splitSub}${finalSub}</span></div>${middleHtml}<div class="status-badge-pill" data-status="${saved.status}">${statusLabels[saved.status] || 'Arbeit'}</div>`;
             row.addEventListener("click", () => openDayEditor(dateStr, `${dayFullNames[i]}, ${dateShort}${currDate.getFullYear()}`, isSaturday ? 'work' : defaultStatus));
@@ -3002,7 +2803,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     /* =========================================================
-       VIER-WEGE-WISCHSTEUERUNG ÜBERALL (FESTES ZIEL, OHNE ÜBERROLLEN)
+       VIER-WEGE-WISCHSTEUERUNG
        ========================================================= */
     const pdfExportModal = document.getElementById("pdf-export-modal");
     let touchStartX = 0, touchStartY = 0, touchBlocked = false, stageScrollAtStart = 0;
@@ -3074,11 +2875,10 @@ document.addEventListener("DOMContentLoaded", () => {
                 todaySessions = parsed.sessions;
                 syncInputsFromSessions();
                 renderSessionsBox();
+                calculateAllTimes();
             } else storageRemove("savedTodaySessions");
         }
     } catch (e) { storageRemove("savedTodaySessions"); }
-
-    calculateAllTimes();
 
     welcomeActionMode = getLogicalNextMode();
     syncActionButtonVisuals();
@@ -3110,15 +2910,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const pS = getParsedStart();
         const pE = getParsedEnd();
-        if (pS && !pE && !todayFinalized && todayStatus === "work") {
+        if (pS && !pE && !todayFinalized) {
             checkPauseNotifications();
             updateWelcomeWidgets();
             if (viewClock && viewClock.classList.contains("active")) {
                 calculateWorkingTime();
-                updateTodayForecastCard();
                 if (todaySessions.length > 1 && sessionsPresSum) {
                     const { totalPresSecs } = getSessionMetrics(getNowSecsOfDay());
-                    sessionsPresSum.textContent = `${format2(Math.floor(totalPresSecs / 3600))}:${format2(Math.floor((totalPresSecs % 3600) / 60))} h`;
+                    sessionsPresSum.textContent = `Anwesenheit: ${format2(Math.floor(totalPresSecs / 3600))}:${format2(Math.floor((totalPresSecs % 3600) / 60))} h`;
                 }
             }
         } else updateWelcomeWidgets();

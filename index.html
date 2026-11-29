@@ -7,7 +7,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" id="meta-theme-color" content="#f4ecf3">
-    <title>Stempeluhr (v2.0.6)</title>
+    <title>Stempeluhr & Wochenübersicht (v2.0.6)</title>
 
     <link rel="manifest" id="app-manifest-link" href="./manifest.json">
     <link rel="icon" id="fav-32" type="image/png" sizes="32x32" href="./favicon_32.png">
@@ -112,49 +112,48 @@
             <button type="button" class="btn-welcome-action seq-item" data-seq="4" id="btn-welcome-action">
                 <strong id="welcome-action-title">Kommen</strong>
             </button>
-            <div class="orb-gesture-hint" id="orb-gesture-hint" style="display: none;">↑ Feierabend · ↓ Zurück</div>
 
             <div class="welcome-status-card is-neutral seq-item" data-seq="5" id="welcome-status-card" aria-live="polite">
                 <div class="wsc-main-row">
                     <span class="status-dot"></span>
                     <span class="wsc-title" id="welcome-status-text">Nicht eingestempelt</span>
                 </div>
-                <div class="wsc-sub" id="welcome-status-sub">Keine Stempelung</div>
+                <div class="wsc-sub" id="welcome-status-sub" style="display: none;"></div>
             </div>
 
             <div class="welcome-soll-widget seq-item" data-seq="5" id="welcome-soll-widget" style="display: none;" aria-live="polite">
                 <div class="wsw-top-row">
-                    <span class="wsw-badge" id="wsw-badge">Soll um</span>
-                    <span class="wsw-soll-info" id="wsw-soll-info">08:00h</span>
+                    <span class="wsw-badge" id="wsw-badge">Soll erreicht um</span>
+                    <span class="wsw-soll-info" id="wsw-soll-info">Soll 08:00h</span>
                 </div>
                 <div class="wsw-target-time" id="wsw-target-time">--:--:--</div>
             </div>
 
             <div class="welcome-pause-widget seq-item" data-seq="5" id="welcome-pause-widget" style="display: none;" aria-live="polite">
                 <div class="wpw-top-row">
-                    <span class="wpw-badge" id="wpw-badge">30m-Pause</span>
-                    <span class="wpw-limit-time" id="wpw-limit-time">--:--:--</span>
+                    <span class="wpw-badge" id="wpw-badge">30-Min-Grenze</span>
+                    <span class="wpw-limit-time" id="wpw-limit-time">bis --:--:--</span>
                 </div>
                 <div class="wpw-countdown" id="wpw-countdown">00:00:00</div>
             </div>
 
             <button type="button" class="btn-welcome-menu seq-item" data-seq="5" id="btn-welcome-menu">
                 <div class="welcome-big-clock" id="welcome-big-clock">--:--:--</div>
-                <div class="welcome-menu-hint">Tag →</div>
+                <div class="welcome-menu-hint">Zur Uhr →</div>
             </button>
 
             <div class="nav-compass-hint seq-item" data-seq="5" id="welcome-compass-hint">
                 <span>← Woche</span>
                 <span id="welcome-vertical-hint">↓ Menü · ↑ Start</span>
-                <span>Tag →</span>
+                <span>Uhr →</span>
             </div>
         </div>
     </section>
 
-    <!-- VOLLBILD-APP: SCREEN 2 (TAG), SCREEN 3 (WOCHE), SCREEN 4 (MENÜ) -->
+    <!-- VOLLBILD-APP: SCREEN 2 (UHR / TAG), SCREEN 3 (WOCHE), SCREEN 4 (MENÜ) -->
     <div class="container" id="app-container">
         <header class="top-header-card">
-            <div class="live-clock-box" id="live-clock-box" title="3s halten: Update">
+            <div class="live-clock-box" id="live-clock-box">
                 <div class="live-time" id="live-clock-time">--:--:--</div>
                 <div class="live-weekday" id="live-clock-day">-</div>
             </div>
@@ -181,71 +180,50 @@
         </header>
 
         <div class="views-stage" id="views-stage">
-            <!-- SCREEN 2: TAG -->
+            <!-- SCREEN 2: TAG / UHR (MANUELLE ERFASSUNG & KORREKTUR) -->
             <div id="view-clock" class="view-section active">
                 <div class="feature-section">
                     <div class="bg-hour-watermark" id="bg-hour-watermark">--</div>
 
-                    <div class="clock-status-card is-neutral" id="clock-status-card" aria-live="polite">
+                    <div class="clock-status-card is-neutral" id="clock-status-card" aria-live="polite" style="margin-bottom: 12px;">
                         <div class="clock-status-top">
                             <span class="status-dot"></span>
                             <span class="clock-status-label" id="clock-status-label">Nicht eingestempelt</span>
                         </div>
-                        <div class="clock-status-detail" id="clock-status-detail">Keine Stempelung</div>
+                        <div class="clock-status-detail" id="clock-status-detail" style="display: none;"></div>
                     </div>
 
-                    <div class="day-status-grid today-status-grid" id="today-status-chips">
-                        <button type="button" class="day-status-chip selected" data-status="work">Arbeit</button>
-                        <button type="button" class="day-status-chip" data-status="vacation">Urlaub</button>
-                        <button type="button" class="day-status-chip" data-status="sick">Krank</button>
-                        <button type="button" class="day-status-chip" data-status="holiday">Feiertag</button>
-                        <button type="button" class="day-status-chip" data-status="free">Frei</button>
-                    </div>
-
-                    <div id="today-work-area">
-                        <!-- K & G SOFORT SICHTBAR -->
-                        <div class="dual-manual-pills">
-                            <div class="kg-pill" id="pill-start">
-                                <div class="kg-pill-tag">K</div>
-                                <input type="text" id="startTimePill" class="kg-pill-input keypad-bound-input" value="" inputmode="none" autocomplete="off" autocorrect="off" spellcheck="false" readonly placeholder="hh:mm" aria-label="Kommen">
-                            </div>
-                            <div class="kg-pill" id="pill-end">
-                                <div class="kg-pill-tag">G</div>
-                                <input type="text" id="endTimePill" class="kg-pill-input keypad-bound-input" value="" inputmode="none" autocomplete="off" autocorrect="off" spellcheck="false" readonly placeholder="hh:mm" aria-label="Gehen">
-                            </div>
+                    <div class="dual-manual-pills">
+                        <div class="kg-pill" id="pill-start">
+                            <div class="kg-pill-tag">K</div>
+                            <input type="text" id="startTimePill" class="kg-pill-input keypad-bound-input" value="" inputmode="none" autocomplete="off" autocorrect="off" spellcheck="false" readonly placeholder="hh:mm" aria-label="Kommen hh:mm">
                         </div>
-
-                        <!-- WEITERE ZEITBLÖCKE -->
-                        <div class="sessions-box" id="sessions-box" style="display: none;">
-                            <div class="sessions-header">
-                                <span>Blöcke</span>
-                                <span id="sessions-pres-sum">00:00 h</span>
-                            </div>
-                            <div id="sessions-list"></div>
-                            <div class="sessions-break-info" id="sessions-break-info" style="display: none;">
-                                <span>Pause</span>
-                                <strong id="sessions-gap-sum">0 min</strong>
-                            </div>
-                        </div>
-
-                        <button type="button" class="btn-add-block-full" id="btn-today-add-block">+ Block</button>
-
-                        <!-- RAUCHERPAUSE -->
-                        <div class="editor-smoke-bar" id="today-smoke-bar">
-                            <div style="display:flex; flex-direction:column;">
-                                <span style="font-weight:bold; font-size:0.96em;">🚬 Raucherpause</span>
-                                <span id="smoke-deduct-sub" style="font-size:0.78em; opacity:0.78;">0m</span>
-                            </div>
-                            <div class="editor-smoke-btns">
-                                <button type="button" class="big-step-btn" id="btn-sub-smoke" aria-label="Minus">−</button>
-                                <strong id="smoke-count-display" style="font-size:1.12em; min-width:34px; text-align:center;">0×</strong>
-                                <button type="button" class="big-step-btn" id="btn-add-smoke" aria-label="Plus">+</button>
-                            </div>
+                        <div class="kg-pill" id="pill-end">
+                            <div class="kg-pill-tag">G</div>
+                            <input type="text" id="endTimePill" class="kg-pill-input keypad-bound-input" value="" inputmode="none" autocomplete="off" autocorrect="off" spellcheck="false" readonly placeholder="hh:mm" aria-label="Gehen hh:mm">
                         </div>
                     </div>
 
-                    <div id="today-nonwork-note" style="display:none; background:var(--subcard-bg); border:1px solid var(--border-color); padding:13px; border-radius:var(--radius-subcard); text-align:center; margin-bottom:12px; font-size:0.95em; font-weight:600;">
-                        Keine Stempelung nötig
+                    <button type="button" class="btn-add-clock-block" id="btn-clock-add-block">+ Weiteren Block hinzufügen</button>
+
+                    <div class="time-input-pair" id="smoke-bar" style="display: none; margin-bottom: 12px;">
+                        <button type="button" class="btn-now" id="btn-add-smoke">🚬 Raucherpause</button>
+                        <div class="smoke-counter-box">
+                            <span id="smoke-count-display">0× (-0m)</span>
+                            <button type="button" class="btn-smoke-minus" id="btn-sub-smoke" aria-label="Pause abziehen">−</button>
+                        </div>
+                    </div>
+
+                    <div class="sessions-box" id="sessions-box" style="display: none;">
+                        <div class="sessions-header">
+                            <span>Zeitblöcke heute</span>
+                            <span id="sessions-pres-sum">00:00 h</span>
+                        </div>
+                        <div id="sessions-list"></div>
+                        <div class="sessions-break-info" id="sessions-break-info" style="display: none;">
+                            <span>Unterbrechung:</span>
+                            <strong id="sessions-gap-sum">0 min</strong>
+                        </div>
                     </div>
 
                     <div class="output-decimal-container">
@@ -259,20 +237,6 @@
                             <div id="output-overtime">-</div>
                         </div>
                     </div>
-
-                    <div class="today-forecast-card" id="today-forecast-card">
-                        <div class="tfc-item">
-                            <span>🎯 Soll</span>
-                            <strong id="today-soll-target">--:--</strong>
-                        </div>
-                        <div class="tfc-divider"></div>
-                        <div class="tfc-item">
-                            <span>⏱️ 30m / 45m</span>
-                            <strong id="today-pause-limits">--:-- / --:--</strong>
-                        </div>
-                    </div>
-
-                    <button type="button" class="btn-reset-day" id="btn-reset-today" style="margin-top:10px; margin-bottom:0;">🗑 Tag löschen</button>
                 </div>
             </div>
 
@@ -282,19 +246,19 @@
                     <div class="week-window-card">
                         <div id="week-days-container"></div>
                         <button type="button" class="btn-add-day-entry" id="btn-open-backfill-modal">
-                            <span>+ Tag nachtragen</span>
+                            <span>+ Tag / Wochenende nachtragen</span>
                         </button>
                     </div>
 
                     <div class="week-switcher-row">
                         <div class="kw-merged-swipebar" id="kw-merged-swipebar">
-                            <button type="button" class="kw-edge-zone" id="btn-prev-week" title="Vorherige KW">‹ Vorherige</button>
-                            <button type="button" class="kw-center-zone" id="week-kw-badge" title="Aktuelle KW">
+                            <button type="button" class="kw-edge-zone" id="btn-prev-week">‹ Vorherige</button>
+                            <button type="button" class="kw-center-zone" id="week-kw-badge">
                                 <span class="kw-center-title" id="week-kw-main">KW -</span>
                             </button>
-                            <button type="button" class="kw-edge-zone" id="btn-next-week" title="Nächste KW">Nächste ›</button>
+                            <button type="button" class="kw-edge-zone" id="btn-next-week">Nächste ›</button>
                         </div>
-                        <div class="date-jump-wrap" title="Datum">
+                        <div class="date-jump-wrap">
                             <div class="btn-date-jump">
                                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                                     <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
@@ -303,17 +267,17 @@
                                     <line x1="3" y1="10" x2="21" y2="10"></line>
                                 </svg>
                             </div>
-                            <input type="date" class="hidden-date-picker" id="week-date-picker" aria-label="Datum">
+                            <input type="date" class="hidden-date-picker" id="week-date-picker" aria-label="Datum auswählen">
                         </div>
                     </div>
 
                     <div class="output-decimal-container week-summary-pair">
                         <div class="output-decimal">
-                            <h3 id="label-week-worked">Ist</h3>
+                            <h3 id="label-week-worked">Geleistet (Ist)</h3>
                             <div id="output-week-worked">-</div>
                         </div>
                         <div class="output-decimal">
-                            <h3 id="label-week-total">Saldo</h3>
+                            <h3 id="label-week-total">Wochen-Saldo</h3>
                             <div id="output-week-total">-</div>
                         </div>
                     </div>
@@ -321,7 +285,7 @@
                     <div class="glz-pill-wrap">
                         <div id="glzPill" class="glz-pill ampel-gruen">
                             <span class="glz-dot"></span>
-                            <span id="glzPillText">GLZ: +0,00h</span>
+                            <span id="glzPillText">GLZ: +0,00h (Grün · noch 40,0h bis Gelb)</span>
                         </div>
                     </div>
                 </div>
@@ -333,18 +297,18 @@
                     <div id="settings-page-main">
                         <div class="menu-top-bar">
                             <h2>Menü</h2>
-                            <button type="button" class="btn-subpage-back" id="btn-close-settings">← Tag</button>
+                            <button type="button" class="btn-subpage-back" id="btn-close-settings">← Uhr</button>
                         </div>
 
                         <div class="settings-group">
-                            <input type="text" id="userNameInput" class="text-input-full" placeholder="Name (Amici)" aria-label="Name">
+                            <input type="text" id="userNameInput" class="text-input-full" placeholder="Name (leer = Amici)" aria-label="Name">
                         </div>
 
                         <div class="settings-group">
                             <button type="button" class="settings-nav-card" id="btn-open-work-subpage">
                                 <div class="settings-nav-info">
                                     <strong>Arbeitszeit & Pausen</strong>
-                                    <span id="nav-work-summary">08:00h · 40h/Wo</span>
+                                    <span id="nav-work-summary">08:00 Std</span>
                                 </div>
                                 <div class="settings-nav-right">
                                     <span class="nav-chevron">›</span>
@@ -356,7 +320,7 @@
                             <button type="button" class="settings-nav-card" id="btn-open-widgets-subpage">
                                 <div class="settings-nav-info">
                                     <strong>Widgets, Sprüche & Tastatur</strong>
-                                    <span id="nav-widgets-summary">Widgets · Sprüche · App</span>
+                                    <span id="nav-widgets-summary">Widgets aktiv</span>
                                 </div>
                                 <div class="settings-nav-right">
                                     <span class="nav-chevron">›</span>
@@ -368,7 +332,7 @@
                             <button type="button" class="settings-nav-card" id="btn-open-design-subpage">
                                 <div class="settings-nav-info">
                                     <strong>Darstellung & Design</strong>
-                                    <span id="nav-design-summary">Klassisch · 2 Scribbles</span>
+                                    <span id="nav-design-summary">Klassisch</span>
                                 </div>
                                 <div class="settings-nav-right">
                                     <div class="nav-color-preview">
@@ -381,11 +345,12 @@
                             </button>
                         </div>
 
+                        <!-- DATENSICHERUNG -->
                         <div class="section-accordion-card" data-acc-group="main">
                             <button type="button" class="section-accordion-btn" aria-expanded="false">
                                 <span class="section-acc-title">Datensicherung</span>
                                 <span class="section-acc-right">
-                                    <span class="section-acc-meta" id="backup-status-pill">Kein Backup</span>
+                                    <span class="section-acc-meta" id="backup-status-pill">Noch kein Backup</span>
                                     <span class="section-acc-chevron">›</span>
                                 </span>
                             </button>
@@ -395,15 +360,21 @@
                                     <button type="button" class="btn-backup-action" id="btn-import-backup">📂 Laden</button>
                                 </div>
                                 <button type="button" class="btn-open-pdf-export" id="btn-open-pdf-modal">
-                                    <span>📄 Monats-PDF</span>
+                                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                                        <polyline points="14 2 14 8 20 8"></polyline>
+                                        <line x1="12" y1="18" x2="12" y2="12"></line>
+                                        <polyline points="9 15 12 18 15 15"></polyline>
+                                    </svg>
+                                    <span>Monatsübersicht als PDF</span>
                                 </button>
                                 <input type="file" id="backup-file-input" accept=".json,application/json" style="display:none;">
                             </div>
                         </div>
 
                         <div class="version-update-bar">
-                            <span id="app-version-label" style="font-weight:bold;">v2.0.6</span>
-                            <button type="button" class="btn-force-update" id="btn-force-update">↻ Update</button>
+                            <span id="app-version-label" style="font-weight:bold;">Version 2.0.6</span>
+                            <button type="button" class="btn-force-update" id="btn-force-update">↻ Update erzwingen</button>
                         </div>
                     </div>
 
@@ -416,9 +387,9 @@
 
                         <div class="section-accordion-card" data-acc-group="work">
                             <button type="button" class="section-accordion-btn" aria-expanded="false">
-                                <span class="section-acc-title">Tagessoll (Mo–Fr)</span>
+                                <span class="section-acc-title">Tägliche Sollarbeitszeit (Mo–Fr)</span>
                                 <span class="section-acc-right">
-                                    <span class="section-acc-meta" id="acc-meta-soll">08:00</span>
+                                    <span class="section-acc-meta" id="acc-meta-soll">08:00 Std</span>
                                     <span class="section-acc-chevron">›</span>
                                 </span>
                             </button>
@@ -427,14 +398,14 @@
                                     <input type="text" id="sollHours" class="keypad-bound-input" value="8" inputmode="none" readonly aria-label="Soll Stunden">
                                     <span style="font-weight:bold;">:</span>
                                     <input type="text" id="sollMinutes" class="keypad-bound-input" value="0" inputmode="none" readonly aria-label="Soll Minuten">
-                                    <span style="font-size:0.86em; opacity:0.8;">h : m</span>
+                                    <span style="font-size:0.86em; opacity:0.8;">Std : Min</span>
                                 </div>
                             </div>
                         </div>
 
                         <div class="section-accordion-card" data-acc-group="work">
                             <button type="button" class="section-accordion-btn" aria-expanded="false">
-                                <span class="section-acc-title">Pausen-Push</span>
+                                <span class="section-acc-title">Pausen-Vorwarnung (Push)</span>
                                 <span class="section-acc-right">
                                     <span class="section-acc-meta" id="acc-meta-notify">Aus</span>
                                     <span class="section-acc-chevron">›</span>
@@ -444,11 +415,11 @@
                                 <div class="setting-box-row" style="background:var(--white);">
                                     <label class="toggle-label-nowrap" for="pauseNotifyCheck">
                                         <input type="checkbox" id="pauseNotifyCheck">
-                                        <span>🔔 Push</span>
+                                        <span>🔔 Vor 30m/45m warnen</span>
                                     </label>
                                     <div class="smoker-mins-wrap" id="pauseNotifyMinsWrap">
-                                        <input type="text" id="pauseNotifyLeadInput" class="keypad-bound-input" value="10" inputmode="none" readonly aria-label="Vorwarnzeit">
-                                        <span>m vorher</span>
+                                        <input type="text" id="pauseNotifyLeadInput" class="keypad-bound-input" value="10" inputmode="none" readonly aria-label="Vorwarnzeit Minuten">
+                                        <span>Min vorher</span>
                                     </div>
                                 </div>
                             </div>
@@ -456,7 +427,7 @@
 
                         <div class="section-accordion-card" data-acc-group="work">
                             <button type="button" class="section-accordion-btn" aria-expanded="false">
-                                <span class="section-acc-title">Raucherpause</span>
+                                <span class="section-acc-title">Raucherpausen auf Uhr</span>
                                 <span class="section-acc-right">
                                     <span class="section-acc-meta" id="acc-meta-smoke">Aus</span>
                                     <span class="section-acc-chevron">›</span>
@@ -466,11 +437,11 @@
                                 <div class="setting-box-row" style="background:var(--white);">
                                     <label class="toggle-label-nowrap" for="isSmokerCheck">
                                         <input type="checkbox" id="isSmokerCheck">
-                                        <span>🚬 Aktiv</span>
+                                        <span>🚬 Button anzeigen</span>
                                     </label>
                                     <div class="smoker-mins-wrap" id="smokerMinsWrap">
-                                        <input type="text" id="smokeMinutesInput" class="keypad-bound-input" value="5" inputmode="none" readonly aria-label="Minuten">
-                                        <span>m / Gang</span>
+                                        <input type="text" id="smokeMinutesInput" class="keypad-bound-input" value="5" inputmode="none" readonly aria-label="Raucherpause Minuten">
+                                        <span>Min/Gang</span>
                                     </div>
                                 </div>
                             </div>
@@ -478,24 +449,24 @@
 
                         <div class="section-accordion-card" data-acc-group="work">
                             <button type="button" class="section-accordion-btn" aria-expanded="false">
-                                <span class="section-acc-title">Ampelkonto</span>
+                                <span class="section-acc-title">Ampelkonto (GBV § 5)</span>
                                 <span class="section-acc-right">
-                                    <span class="section-acc-meta" id="acc-meta-ampel">0h · 40h</span>
+                                    <span class="section-acc-meta" id="acc-meta-ampel">0h · 40h/Wo</span>
                                     <span class="section-acc-chevron">›</span>
                                 </span>
                             </button>
                             <div class="section-accordion-body">
                                 <div class="ampel-settings-grid">
                                     <div class="ampel-field-box">
-                                        <span>Startsaldo (h)</span>
-                                        <input type="text" id="glzBaseInput" class="keypad-bound-input" value="0" inputmode="none" readonly aria-label="Startsaldo">
+                                        <span>GLZ-Startsaldo (h)</span>
+                                        <input type="text" id="glzBaseInput" class="keypad-bound-input" value="0" inputmode="none" readonly aria-label="GLZ Startsaldo">
                                     </div>
                                     <div class="ampel-field-box">
-                                        <span>Stichtag</span>
+                                        <span>Stichtag (ab Datum)</span>
                                         <input type="date" id="glzBaseDateInput">
                                     </div>
                                     <div class="ampel-field-box" style="grid-column: 1 / -1; margin-top: 2px;">
-                                        <span>Wochenstunden</span>
+                                        <span>Vertragliche Wochenstunden</span>
                                         <input type="text" id="weeklyHoursInput" class="keypad-bound-input" value="40" inputmode="none" readonly aria-label="Wochenstunden">
                                     </div>
                                 </div>
@@ -514,7 +485,7 @@
                             <button type="button" class="section-accordion-btn" aria-expanded="false">
                                 <span class="section-acc-title">💬 Begrüßung & Abschied</span>
                                 <span class="section-acc-right">
-                                    <span class="section-acc-meta" id="acc-meta-phrases">Rotation</span>
+                                    <span class="section-acc-meta" id="acc-meta-phrases">Rotation an</span>
                                     <span class="section-acc-chevron">›</span>
                                 </span>
                             </button>
@@ -522,27 +493,27 @@
                                 <div class="setting-box-row" style="background:var(--white); margin-bottom: 8px;">
                                     <label class="toggle-label-nowrap" for="phrasesEnabledCheck">
                                         <input type="checkbox" id="phrasesEnabledCheck" checked>
-                                        <span>Rotation</span>
+                                        <span>Sprüche rotieren</span>
                                     </label>
                                 </div>
 
                                 <div id="phrases-fixed-options-wrap" style="display:none;">
                                     <div class="settings-group">
-                                        <label for="phraseGreetingSelect" style="display:block; font-weight:bold; font-size:0.82em; margin-bottom:4px;">Begrüßung</label>
-                                        <select id="phraseGreetingSelect" class="harmony-select" aria-label="Begrüßung"></select>
+                                        <label for="phraseGreetingSelect" style="display:block; font-weight:bold; font-size:0.82em; margin-bottom:4px;">Begrüßung aus Liste</label>
+                                        <select id="phraseGreetingSelect" class="harmony-select" aria-label="Begrüßung aus Liste"></select>
                                     </div>
                                     <div class="settings-group">
                                         <label for="phraseGreetingCustomInput" style="display:block; font-weight:bold; font-size:0.82em; margin-bottom:4px;">Eigene Begrüßung</label>
-                                        <input type="text" id="phraseGreetingCustomInput" class="text-input-full" placeholder="Auf geht's, [Name]!" aria-label="Eigene Begrüßung">
+                                        <input type="text" id="phraseGreetingCustomInput" class="text-input-full" placeholder="z. B. Auf geht's, [Name]!" aria-label="Eigene Begrüßung">
                                     </div>
 
                                     <div class="settings-group">
-                                        <label for="phraseFarewellSelect" style="display:block; font-weight:bold; font-size:0.82em; margin-bottom:4px;">Abschied</label>
-                                        <select id="phraseFarewellSelect" class="harmony-select" aria-label="Abschied"></select>
+                                        <label for="phraseFarewellSelect" style="display:block; font-weight:bold; font-size:0.82em; margin-bottom:4px;">Abschied aus Liste</label>
+                                        <select id="phraseFarewellSelect" class="harmony-select" aria-label="Abschied aus Liste"></select>
                                     </div>
                                     <div class="settings-group" style="margin-bottom:4px;">
                                         <label for="phraseFarewellCustomInput" style="display:block; font-weight:bold; font-size:0.82em; margin-bottom:4px;">Eigener Abschied</label>
-                                        <input type="text" id="phraseFarewellCustomInput" class="text-input-full" placeholder="Feierabend, [Name]!" aria-label="Eigener Abschied">
+                                        <input type="text" id="phraseFarewellCustomInput" class="text-input-full" placeholder="z. B. Schönen Feierabend, [Name]!" aria-label="Eigener Abschied">
                                     </div>
                                 </div>
                             </div>
@@ -550,9 +521,9 @@
 
                         <div class="section-accordion-card" data-acc-group="widgets">
                             <button type="button" class="section-accordion-btn" aria-expanded="false">
-                                <span class="section-acc-title">🎯 Soll-Pille</span>
+                                <span class="section-acc-title">🎯 Sollzeit-Pille</span>
                                 <span class="section-acc-right">
-                                    <span class="section-acc-meta" id="acc-meta-soll-widget">An</span>
+                                    <span class="section-acc-meta" id="acc-meta-soll-widget">Aktiv</span>
                                     <span class="section-acc-chevron">›</span>
                                 </span>
                             </button>
@@ -560,14 +531,15 @@
                                 <div class="setting-box-row" style="background:var(--white); margin-bottom: 8px;">
                                     <label class="toggle-label-nowrap" for="sollWidgetEnabledCheck">
                                         <input type="checkbox" id="sollWidgetEnabledCheck" checked>
-                                        <span>Soll-Pille</span>
+                                        <span>Sollzeit-Pille anzeigen</span>
                                     </label>
                                 </div>
 
                                 <div id="soll-widget-options-wrap">
-                                    <div class="widget-mode-pills" id="soll-widget-mode-pills" role="radiogroup" aria-label="Soll-Pille Modus">
-                                        <button type="button" class="widget-mode-pill" data-sw-mode="go">Gehen</button>
-                                        <button type="button" class="widget-mode-pill" data-sw-mode="come">Kommen</button>
+                                    <label style="display:block; font-weight:bold; font-size:0.84em; margin-bottom:6px;">Startbildschirm-Modus</label>
+                                    <div class="widget-mode-pills" id="soll-widget-mode-pills" role="radiogroup" aria-label="Soll-Pille Startbildschirm-Modus">
+                                        <button type="button" class="widget-mode-pill" data-sw-mode="go">Nur bei Gehen</button>
+                                        <button type="button" class="widget-mode-pill" data-sw-mode="come">Nur bei Kommen</button>
                                         <button type="button" class="widget-mode-pill" data-sw-mode="both">Beides</button>
                                     </div>
                                 </div>
@@ -578,7 +550,7 @@
                             <button type="button" class="section-accordion-btn" aria-expanded="false">
                                 <span class="section-acc-title">⏱️ Pausenwächter</span>
                                 <span class="section-acc-right">
-                                    <span class="section-acc-meta" id="acc-meta-pause-widget">An</span>
+                                    <span class="section-acc-meta" id="acc-meta-pause-widget">Aktiv</span>
                                     <span class="section-acc-chevron">›</span>
                                 </span>
                             </button>
@@ -586,14 +558,15 @@
                                 <div class="setting-box-row" style="background:var(--white); margin-bottom: 8px;">
                                     <label class="toggle-label-nowrap" for="pauseWatcherEnabledCheck">
                                         <input type="checkbox" id="pauseWatcherEnabledCheck" checked>
-                                        <span>Pausenwächter</span>
+                                        <span>Pausenwächter anzeigen</span>
                                     </label>
                                 </div>
 
                                 <div id="pause-watcher-options-wrap">
-                                    <div class="widget-mode-pills" id="pause-watcher-mode-pills" role="radiogroup" aria-label="Pausenwächter Modus">
-                                        <button type="button" class="widget-mode-pill" data-pw-mode="go">Gehen</button>
-                                        <button type="button" class="widget-mode-pill" data-pw-mode="come">Kommen</button>
+                                    <label style="display:block; font-weight:bold; font-size:0.84em; margin-bottom:6px;">Startbildschirm-Modus</label>
+                                    <div class="widget-mode-pills" id="pause-watcher-mode-pills" role="radiogroup" aria-label="Startbildschirm-Modus">
+                                        <button type="button" class="widget-mode-pill" data-pw-mode="go">Nur bei Gehen</button>
+                                        <button type="button" class="widget-mode-pill" data-pw-mode="come">Nur bei Kommen</button>
                                         <button type="button" class="widget-mode-pill" data-pw-mode="both">Beides</button>
                                     </div>
                                 </div>
@@ -602,16 +575,16 @@
 
                         <div class="section-accordion-card" data-acc-group="widgets">
                             <button type="button" class="section-accordion-btn" aria-expanded="false">
-                                <span class="section-acc-title">⌨️ Tastatur</span>
+                                <span class="section-acc-title">⌨️ Tastatur-Auswahl</span>
                                 <span class="section-acc-right">
                                     <span class="section-acc-meta" id="acc-meta-keyboard">App</span>
                                     <span class="section-acc-chevron">›</span>
                                 </span>
                             </button>
                             <div class="section-accordion-body">
-                                <div class="keyboard-mode-pills" id="keyboard-mode-pills" role="radiogroup" aria-label="Tastatur">
-                                    <button type="button" class="widget-mode-pill" data-kb-mode="app">App</button>
-                                    <button type="button" class="widget-mode-pill" data-kb-mode="system">System</button>
+                                <div class="keyboard-mode-pills" id="keyboard-mode-pills" role="radiogroup" aria-label="Tastatur-Auswahl">
+                                    <button type="button" class="widget-mode-pill" data-kb-mode="app">App-Tastatur</button>
+                                    <button type="button" class="widget-mode-pill" data-kb-mode="system">System-Tastatur</button>
                                 </div>
                             </div>
                         </div>
@@ -626,7 +599,7 @@
 
                         <div class="section-accordion-card" data-acc-group="design">
                             <button type="button" class="section-accordion-btn" aria-expanded="false">
-                                <span class="section-acc-title">Form</span>
+                                <span class="section-acc-title">Form-Design</span>
                                 <span class="section-acc-right">
                                     <span class="section-acc-meta" id="acc-meta-form">Klassisch</span>
                                     <span class="section-acc-chevron">›</span>
@@ -639,7 +612,7 @@
                                 </select>
                                 <div class="slider-control" id="asymSliderWrap" style="display: none;">
                                     <label for="asymIntensitySlider">
-                                        <span>Stärke:</span>
+                                        <span>Stärke der Asymmetrie:</span>
                                         <span><span id="asymIntensityVal">55</span>%</span>
                                     </label>
                                     <input type="range" id="asymIntensitySlider" min="0" max="100" value="55">
@@ -658,13 +631,13 @@
                             <div class="section-accordion-body color-wheel-container">
                                 <canvas id="colorWheel" width="165" height="165"></canvas>
                                 <div class="color-preview">
-                                    <div class="color-dot dot-1" title="Text"></div>
-                                    <div class="color-dot dot-2" title="Kommen"></div>
-                                    <div class="color-dot dot-3" title="Gehen"></div>
+                                    <div class="color-dot dot-1"></div>
+                                    <div class="color-dot dot-2"></div>
+                                    <div class="color-dot dot-3"></div>
                                 </div>
                                 <div class="slider-control">
                                     <label for="lightnessSlider">
-                                        <span>Helligkeit:</span>
+                                        <span>Helligkeit Buttons:</span>
                                         <span><span id="lightnessVal">44</span>%</span>
                                     </label>
                                     <input type="range" id="lightnessSlider" min="28" max="52" value="44">
@@ -674,7 +647,7 @@
 
                         <div class="section-accordion-card" data-acc-group="design" id="scribble-accordion-card">
                             <button type="button" class="section-accordion-btn" id="btn-toggle-scribble-accordion" aria-expanded="false">
-                                <span class="section-acc-title">Scribbles</span>
+                                <span class="section-acc-title">Start-Scribbles (32 Motive)</span>
                                 <span class="section-acc-right">
                                     <span class="scribble-mini-strip" id="scribble-mini-strip"></span>
                                     <span class="section-acc-meta" id="scribble-accordion-meta">2/5 · 50%</span>
@@ -683,13 +656,13 @@
                             </button>
                             <div class="section-accordion-body" id="scribble-accordion-body">
                                 <div class="scribble-picker-head">
-                                    <span style="font-size:0.8em; font-weight:bold;">Max. 5</span>
+                                    <span style="font-size:0.8em; font-weight:bold;">Motive wählen (max. 5)</span>
                                     <span class="scribble-count-tag" id="scribble-count-tag">2 / 5</span>
                                 </div>
                                 <div class="scribble-svg-grid" id="scribble-svg-grid"></div>
                                 <div class="slider-control">
                                     <label for="scribbleSizeSlider">
-                                        <span>Größe:</span>
+                                        <span>Scribble-Größe:</span>
                                         <span><span id="scribbleSizeVal">50</span>%</span>
                                     </label>
                                     <input type="range" id="scribbleSizeSlider" min="15" max="100" value="50">
@@ -701,23 +674,20 @@
                             <button type="button" class="section-accordion-btn" aria-expanded="false">
                                 <span class="section-acc-title">App-Icon</span>
                                 <span class="section-acc-right">
-                                    <span class="section-acc-meta" id="acc-meta-icon">Blau</span>
+                                    <span class="section-acc-meta" id="acc-meta-icon">Blau / Cyan</span>
                                     <span class="section-acc-chevron">›</span>
                                 </span>
                             </button>
                             <div class="section-accordion-body">
                                 <div class="icon-variant-grid" id="icon-variant-grid">
                                     <button type="button" class="icon-variant-card selected" data-icon-theme="blue">
-                                        <img src="./favicon_192.png" alt="Blau">
-                                        <span>Blau</span>
+                                        <img src="./favicon_192.png" alt="Blau / Cyan">
+                                        <span>Blau / Cyan</span>
                                     </button>
                                     <button type="button" class="icon-variant-card" data-icon-theme="rose">
-                                        <img src="./favicon_rose_192.png" alt="Rosé">
-                                        <span>Rosé</span>
+                                        <img src="./favicon_rose_192.png" alt="Rosé / Berry">
+                                        <span>Rosé / Berry</span>
                                     </button>
-                                </div>
-                                <div class="icon-install-hint">
-                                    Vor „App installieren“ wählen.
                                 </div>
                             </div>
                         </div>
@@ -728,31 +698,31 @@
     </div>
 
     <!-- GLOBALE ZAHLENTASTATUR -->
-    <div class="custom-keypad-sheet" id="custom-keypad-sheet" role="region" aria-label="Tastatur">
+    <div class="custom-keypad-sheet" id="custom-keypad-sheet" role="region" aria-label="Zahlentastatur">
         <div class="keypad-topbar">
-            <span class="keypad-target-badge" id="keypad-target-badge">Kommen</span>
+            <span class="keypad-target-badge" id="keypad-target-badge">Kommen (hh:mm)</span>
             <button type="button" class="keypad-close-btn" id="keypad-close-btn">Fertig</button>
         </div>
         <div class="keypad-grid">
             <button type="button" class="kp-key" data-kp="1">1</button>
             <button type="button" class="kp-key" data-kp="2">2</button>
             <button type="button" class="kp-key" data-kp="3">3</button>
-            <button type="button" class="kp-key kp-op" data-kp="-" title="Minus">−</button>
+            <button type="button" class="kp-key kp-op" data-kp="-">−</button>
 
             <button type="button" class="kp-key" data-kp="4">4</button>
             <button type="button" class="kp-key" data-kp="5">5</button>
             <button type="button" class="kp-key" data-kp="6">6</button>
-            <button type="button" class="kp-key kp-op" data-kp="+" title="Plus">+</button>
+            <button type="button" class="kp-key kp-op" data-kp="+">+</button>
 
             <button type="button" class="kp-key" data-kp="7">7</button>
             <button type="button" class="kp-key" data-kp="8">8</button>
             <button type="button" class="kp-key" data-kp="9">9</button>
-            <button type="button" class="kp-key kp-del" data-kp="del" title="Löschen" aria-label="Löschen">⌫</button>
+            <button type="button" class="kp-key kp-del" data-kp="del" aria-label="Löschen">⌫</button>
 
-            <button type="button" class="kp-key kp-op" data-kp="," title="Komma">,</button>
-            <button type="button" class="kp-key" data-kp="0" title="Null">0</button>
-            <button type="button" class="kp-key kp-op" data-kp="." title="Punkt">.</button>
-            <button type="button" class="kp-key kp-enter" data-kp="enter" title="Enter" aria-label="Enter">↵</button>
+            <button type="button" class="kp-key kp-op" data-kp=",">,</button>
+            <button type="button" class="kp-key" data-kp="0">0</button>
+            <button type="button" class="kp-key kp-op" data-kp=".">.</button>
+            <button type="button" class="kp-key kp-enter" data-kp="enter" aria-label="Enter">↵</button>
         </div>
     </div>
 
@@ -762,16 +732,17 @@
             <button class="close-btn" id="btn-close-backfill-modal">&times;</button>
             <h2>Tag nachtragen</h2>
             <div class="settings-group">
+                <label>Wochenende der angezeigten KW:</label>
                 <div class="weekend-quick-grid">
-                    <button type="button" class="btn-weekend-quick" id="btn-quick-sat">Sa<br><span id="quick-sat-date" style="font-weight:normal; font-size:0.86em;">--.--.</span></button>
-                    <button type="button" class="btn-weekend-quick" id="btn-quick-sun">So<br><span id="quick-sun-date" style="font-weight:normal; font-size:0.86em;">--.--.</span></button>
+                    <button type="button" class="btn-weekend-quick" id="btn-quick-sat">Samstag<br><span id="quick-sat-date" style="font-weight:normal; font-size:0.86em;">--.--.</span></button>
+                    <button type="button" class="btn-weekend-quick" id="btn-quick-sun">Sonntag<br><span id="quick-sun-date" style="font-weight:normal; font-size:0.86em;">--.--.</span></button>
                 </div>
             </div>
             <div class="settings-group">
-                <label for="backfillDateInput">Datum</label>
+                <label for="backfillDateInput">Datum wählen:</label>
                 <input type="date" id="backfillDateInput" class="text-input-full">
             </div>
-            <button class="settings-save" id="btn-confirm-backfill">Öffnen</button>
+            <button class="settings-save" id="btn-confirm-backfill">Zeiten eintragen</button>
         </div>
     </div>
 
@@ -779,24 +750,24 @@
     <div class="modal-overlay" id="pdf-export-modal">
         <div class="modal-content">
             <button class="close-btn" id="btn-close-pdf-modal">&times;</button>
-            <h2>Monats-PDF</h2>
+            <h2>Monats-PDF Export</h2>
             <div class="settings-group">
-                <label for="pdfMonthSelect">Monat</label>
+                <label for="pdfMonthSelect">Monat auswählen</label>
                 <input type="month" id="pdfMonthSelect" class="text-input-full">
             </div>
             <div class="settings-group">
-                <label for="pdfUserNamePreview">Name</label>
+                <label for="pdfUserNamePreview">Name auf dem Stundenzettel</label>
                 <input type="text" id="pdfUserNamePreview" class="text-input-full" placeholder="Amici">
             </div>
             <div class="settings-group">
                 <div class="setting-box-row">
                     <label class="toggle-label-nowrap" for="pdfAlsoBackupCheck" style="font-size:0.85em;">
                         <input type="checkbox" id="pdfAlsoBackupCheck" checked>
-                        <span>💾 Backup mit speichern</span>
+                        <span>💾 Auch JSON-Backup speichern</span>
                     </label>
                 </div>
             </div>
-            <button class="settings-save" id="btn-download-month-pdf">PDF laden</button>
+            <button class="settings-save" id="btn-download-month-pdf">PDF herunterladen</button>
         </div>
     </div>
 
@@ -804,7 +775,7 @@
     <div class="modal-overlay" id="day-editor-modal">
         <div class="modal-content">
             <button class="close-btn" id="btn-close-day-editor">&times;</button>
-            <h2 id="day-editor-title">Tag</h2>
+            <h2 id="day-editor-title">Tag bearbeiten</h2>
 
             <div class="day-status-grid" id="day-status-chips">
                 <button type="button" class="day-status-chip" data-status="work">Arbeit</button>
@@ -816,10 +787,10 @@
 
             <div id="day-editor-work-area">
                 <div id="day-editor-blocks-list"></div>
-                <button type="button" class="btn-add-block-full" id="btn-editor-add-block">+ Block</button>
+                <button type="button" class="btn-add-block-full" id="btn-editor-add-block">+ Weiteren Zeitblock hinzufügen</button>
 
                 <div class="editor-smoke-bar" id="editor-smoke-bar">
-                    <span style="font-weight:bold; font-size:0.95em;">🚬 Raucherpause</span>
+                    <span style="font-weight:bold; font-size:0.92em;">🚬 Raucherpausen</span>
                     <div class="editor-smoke-btns">
                         <button type="button" class="big-step-btn" id="btn-editor-smoke-minus">−</button>
                         <strong id="editor-smoke-val" style="font-size:1.1em; min-width:34px; text-align:center;">0×</strong>
@@ -828,12 +799,8 @@
                 </div>
             </div>
 
-            <div id="day-editor-nonwork-note" style="display:none; background:var(--bg-color); padding:14px; border-radius:10px; text-align:center; margin-bottom:14px; font-size:0.95em; font-weight:600;">
-                Keine Stempelung nötig
-            </div>
-
-            <button type="button" class="btn-reset-day" id="btn-reset-day-editor">🗑 Tag löschen</button>
-            <button class="settings-save" id="btn-save-day-editor">Übernehmen</button>
+            <button type="button" class="btn-reset-day" id="btn-reset-day-editor">🗑 Tag zurücksetzen</button>
+            <button class="settings-save" id="btn-save-day-editor">Übernehmen & Schließen</button>
         </div>
     </div>
 
