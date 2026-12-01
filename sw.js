@@ -1,14 +1,15 @@
-const CACHE_NAME = "stempeluhr-v2.0.6";
-const ASSETS = [
+const CACHE_NAME = "stempeluhr-v2.1.1";
+const CORE_ASSETS = [
   "./",
   "./index.html",
-  "./styles.css?v=206",
-  "./scribbles.js?v=206",
-  "./holidays-nds.js?v=206",
-  "./phrases.js?v=206",
-  "./pdf-export.js?v=206",
-  "./keypad.js?v=206",
-  "./app.js?v=206",
+  "./styles.css?v=211",
+  "./jspdf.umd.min.js?v=421",
+  "./scribbles.js?v=211",
+  "./holidays-nds.js?v=211",
+  "./phrases.js?v=211",
+  "./pdf-export.js?v=211",
+  "./keypad.js?v=211",
+  "./app.js?v=211",
   "./manifest.json",
   "./manifest-rose.json",
   "./favicon.png",
@@ -19,20 +20,13 @@ const ASSETS = [
   "./favicon_rose_32.png",
   "./favicon_rose_180.png",
   "./favicon_rose_192.png",
-  "./favicon_rose_512.png",
-  "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"
+  "./favicon_rose_512.png"
 ];
 
 self.addEventListener("install", (event) => {
   self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE_NAME).then(async (cache) => {
-      for (const url of ASSETS) {
-        try {
-          await cache.add(url);
-        } catch (e) {}
-      }
-    })
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS))
   );
 });
 
@@ -51,9 +45,9 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(event.request)
         .then((response) => {
-          if (response && response.status === 200) {
+          if (response && response.ok) {
             const clone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put("./index.html", clone));
+            event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.put("./index.html", clone)));
           }
           return response;
         })
@@ -64,13 +58,14 @@ self.addEventListener("fetch", (event) => {
 
   event.respondWith(
     caches.match(event.request, { ignoreSearch: false }).then((cached) => {
-      return cached || fetch(event.request).then((response) => {
-        if (response && (response.status === 200 || response.type === "opaque")) {
+      if (cached) return cached;
+      return fetch(event.request).then((response) => {
+        if (response && (response.ok || response.type === "opaque")) {
           const clone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+          event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone)));
         }
         return response;
-      }).catch(() => caches.match("./index.html"));
+      }).catch(() => Response.error());
     })
   );
 });

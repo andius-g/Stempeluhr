@@ -1,5 +1,5 @@
 /* =========================================================
-   STEMPELUHR — GLOBALE ZAHLENTASTATUR-ENGINE (VERSION 2.0.6)
+   STEMPELUHR — GLOBALE ZAHLENTASTATUR-ENGINE (VERSION 2.0.9)
    Isoliertes Modul: window.StempeluhrModules.initKeypad
    ========================================================= */
 (function() {

@@ -21,6 +21,9 @@ window.StempeluhrModules.initPdfExportModal = function(ctx) {
 
     const pdfExportModal = document.getElementById("pdf-export-modal");
     const pdfMonthSelect = document.getElementById("pdfMonthSelect");
+    const pdfMonthFallbackWrap = document.getElementById("pdfMonthFallbackWrap");
+    const pdfMonthFallbackMonth = document.getElementById("pdfMonthFallbackMonth");
+    const pdfMonthFallbackYear = document.getElementById("pdfMonthFallbackYear");
     const pdfUserNamePreview = document.getElementById("pdfUserNamePreview");
     const pdfAlsoBackupCheck = document.getElementById("pdfAlsoBackupCheck");
     const btnOpenPdf = document.getElementById("btn-open-pdf-modal");
@@ -29,11 +32,62 @@ window.StempeluhrModules.initPdfExportModal = function(ctx) {
 
     if (!pdfExportModal || !pdfMonthSelect || !pdfUserNamePreview || !btnOpenPdf || !btnClosePdf || !btnDownloadPdf) return;
 
+    const monthNames = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
+    const supportsNativeMonth = (() => {
+        try {
+            const probe = document.createElement("input");
+            probe.setAttribute("type", "month");
+            return probe.type === "month";
+        } catch (e) {
+            return false;
+        }
+    })();
+
+    function initMonthFallback(refYear) {
+        if (!pdfMonthFallbackWrap || !pdfMonthFallbackMonth || !pdfMonthFallbackYear) return;
+        pdfMonthSelect.style.display = "none";
+        pdfMonthFallbackWrap.style.display = "grid";
+
+        if (pdfMonthFallbackMonth.options.length === 0) {
+            monthNames.forEach((name, idx) => {
+                const opt = document.createElement("option");
+                opt.value = format2(idx + 1);
+                opt.textContent = name;
+                pdfMonthFallbackMonth.appendChild(opt);
+            });
+        }
+        const minY = Math.min(2024, refYear - 2);
+        const maxY = Math.max(2030, refYear + 2);
+        if (pdfMonthFallbackYear.options.length === 0) {
+            for (let y = minY; y <= maxY; y++) {
+                const opt = document.createElement("option");
+                opt.value = String(y);
+                opt.textContent = String(y);
+                pdfMonthFallbackYear.appendChild(opt);
+            }
+        }
+        const syncToHiddenInput = () => {
+            pdfMonthSelect.value = `${pdfMonthFallbackYear.value}-${pdfMonthFallbackMonth.value}`;
+        };
+        if (!pdfMonthFallbackMonth.dataset.bound) {
+            pdfMonthFallbackMonth.addEventListener("change", syncToHiddenInput);
+            pdfMonthFallbackYear.addEventListener("change", syncToHiddenInput);
+            pdfMonthFallbackMonth.dataset.bound = "1";
+        }
+    }
+
     btnOpenPdf.addEventListener("click", () => {
         const refDate = new Date();
         refDate.setHours(12, 0, 0, 0);
         refDate.setDate(refDate.getDate() + (getWeekOffset() * 7));
-        pdfMonthSelect.value = `${refDate.getFullYear()}-${format2(refDate.getMonth() + 1)}`;
+        const yStr = String(refDate.getFullYear());
+        const mStr = format2(refDate.getMonth() + 1);
+        pdfMonthSelect.value = `${yStr}-${mStr}`;
+        if (!supportsNativeMonth) {
+            initMonthFallback(refDate.getFullYear());
+            if (pdfMonthFallbackMonth) pdfMonthFallbackMonth.value = mStr;
+            if (pdfMonthFallbackYear) pdfMonthFallbackYear.value = yStr;
+        }
         pdfUserNamePreview.value = getUserName();
         pdfExportModal.classList.add("active");
     });
@@ -43,7 +97,13 @@ window.StempeluhrModules.initPdfExportModal = function(ctx) {
     });
 
     btnDownloadPdf.addEventListener("click", () => {
-        if (!pdfMonthSelect.value) return;
+        const rawMonthVal = !supportsNativeMonth && pdfMonthFallbackYear && pdfMonthFallbackMonth
+            ? `${pdfMonthFallbackYear.value}-${pdfMonthFallbackMonth.value}`
+            : (pdfMonthSelect.value || "").trim();
+        if (!/^\d{4}-\d{2}$/.test(rawMonthVal)) {
+            alert("Bitte einen gültigen Monat im Format JJJJ-MM wählen.");
+            return;
+        }
         const currentUserName = getUserName();
         const enteredName = pdfUserNamePreview.value.trim();
         if (enteredName !== currentUserName) {
@@ -52,7 +112,7 @@ window.StempeluhrModules.initPdfExportModal = function(ctx) {
             try { localStorage.setItem("userName", enteredName); } catch (e) {}
         }
         if (!window.jspdf || !window.jspdf.jsPDF) {
-            alert("PDF-Bibliothek konnte offline nicht geladen werden. Bitte einmal mit Internet öffnen.");
+            alert("PDF-Bibliothek konnte nicht geladen werden. Bitte App einmal neu laden.");
             return;
         }
 
@@ -60,8 +120,7 @@ window.StempeluhrModules.initPdfExportModal = function(ctx) {
         const sollMinutes = getSollMinutes();
         const activeUserName = getUserName();
 
-        const [yearNum, monthNum] = pdfMonthSelect.value.split("-").map(Number);
-        const monthNames = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
+        const [yearNum, monthNum] = rawMonthVal.split("-").map(Number);
         const dayShortNames = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
         const daysInMonth = new Date(yearNum, monthNum, 0).getDate();
         const sollSecsPerDay = (sollHours * 3600) + (sollMinutes * 60);
@@ -75,7 +134,7 @@ window.StempeluhrModules.initPdfExportModal = function(ctx) {
 
         doc.setFont("helvetica", "normal");
         doc.setFontSize(10);
-        doc.text(`Mitarbeiter: ${activeUserName || "__________________________"}`, 14, 24);
+        doc.text(`Mitarbeiter: ${activeUserName || "__________________________"}`, 14, 24, { maxWidth: 116 });
         doc.text(`Tagessoll (Mo–Fr): ${format2(sollHours)}:${format2(sollMinutes)} h`, 135, 24);
         doc.setDrawColor(120, 120, 120);
         doc.setLineWidth(0.3);
@@ -206,7 +265,7 @@ window.StempeluhrModules.initPdfExportModal = function(ctx) {
         doc.save(`Stundenzettel_${yearNum}-${format2(monthNum)}_${safeName}.pdf`);
 
         if (pdfAlsoBackupCheck && pdfAlsoBackupCheck.checked && typeof exportBackupJson === "function") {
-            setTimeout(exportBackupJson, 450);
+            exportBackupJson();
         }
         pdfExportModal.classList.remove("active");
     });

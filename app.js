@@ -1,5 +1,5 @@
 /* =========================================================
-   STEMPELUHR & WOCHENÜBERSICHT — ANWENDUNGSLOGIK (VERSION 2.0.6)
+   STEMPELUHR & WOCHENÜBERSICHT — ANWENDUNGSLOGIK (VERSION 2.0.9)
    ========================================================= */
 document.addEventListener("DOMContentLoaded", () => {
     const mods = window.StempeluhrModules || {};
@@ -25,11 +25,16 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     };
 
+    let storageQuotaWarned = false;
     const storageSet = (k, v) => {
         try {
             localStorage.setItem(k, v);
             return true;
         } catch (e) {
+            if (!storageQuotaWarned) {
+                storageQuotaWarned = true;
+                alert("Speicher voll: Daten konnten lokal nicht gespeichert werden. Bitte JSON-Backup sichern und alte Einträge prüfen.");
+            }
             return false;
         }
     };
@@ -38,18 +43,29 @@ document.addEventListener("DOMContentLoaded", () => {
         try { localStorage.removeItem(k); } catch (e) {}
     };
 
+    if (navigator.storage && typeof navigator.storage.persist === "function") {
+        navigator.storage.persist().catch(() => {});
+    }
+
     const format2 = (val) => String(val).padStart(2, '0');
     const getTodayStr = () => {
         const now = new Date();
         return `${now.getFullYear()}-${format2(now.getMonth() + 1)}-${format2(now.getDate())}`;
     };
 
+    let lastVibrateAt = 0;
+    function safeVibrate(pattern) {
+        if (!("vibrate" in navigator)) return;
+        const now = Date.now();
+        if (now - lastVibrateAt < 45) return;
+        lastVibrateAt = now;
+        try {
+            navigator.vibrate(pattern);
+        } catch (e) {}
+    }
+
     function triggerSubtleFeedback(el, strength = "light") {
-        if ("vibrate" in navigator) {
-            try {
-                navigator.vibrate(strength === "medium" ? 11 : 4);
-            } catch (e) {}
-        }
+        safeVibrate(strength === "medium" ? 11 : 4);
         if (el && el.classList) {
             el.classList.remove("input-subtle-pulse", "is-pulsed");
             void el.offsetWidth;
@@ -81,7 +97,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const applyKeyboardModeToInputs = () => keypad.applyModeToInputs();
 
     const versionLabelEl = document.getElementById("app-version-label");
-    if (versionLabelEl) versionLabelEl.textContent = `Version ${typeof APP_VERSION !== "undefined" ? APP_VERSION : "2.0.6"}`;
+    if (versionLabelEl) versionLabelEl.textContent = `Version ${typeof APP_VERSION !== "undefined" ? APP_VERSION : "2.0.9"}`;
 
     const liveTimeEl = document.getElementById("live-clock-time");
     const liveDayEl = document.getElementById("live-clock-day");
@@ -92,6 +108,18 @@ document.addEventListener("DOMContentLoaded", () => {
     const weekdaysFull = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"];
 
     async function forceAppReload() {
+        if (navigator.onLine === false) {
+            alert("Offline: Update nicht möglich. Die lokale Version bleibt erhalten.");
+            return false;
+        }
+        try {
+            const probe = await fetch(`./manifest.json?ping=${Date.now()}`, { cache: "no-store" });
+            if (!probe || !probe.ok) throw new Error("unreachable");
+        } catch (err) {
+            alert("Keine Serververbindung: Update abgebrochen. Die lokale Version bleibt erhalten.");
+            return false;
+        }
+
         try {
             if ('serviceWorker' in navigator) {
                 const regs = await navigator.serviceWorker.getRegistrations();
@@ -102,7 +130,9 @@ document.addEventListener("DOMContentLoaded", () => {
                 await Promise.all(names.map(n => caches.delete(n)));
             }
         } catch (err) {}
-        window.location.replace(`${window.location.href.split('?')[0]}?v=${Date.now()}`);
+        const cleanUrl = window.location.href.split(/[?#]/)[0];
+        window.location.replace(`${cleanUrl}?v=${Date.now()}`);
+        return true;
     }
 
     if (liveClockBox) {
@@ -206,7 +236,7 @@ document.addEventListener("DOMContentLoaded", () => {
     function exportBackupJson() {
         const payload = {
             app: "Stempeluhr",
-            version: typeof APP_VERSION !== "undefined" ? APP_VERSION : "2.0.6",
+            version: typeof APP_VERSION !== "undefined" ? APP_VERSION : "2.0.9",
             exportedAt: new Date().toISOString(),
             storage: {}
         };
@@ -471,6 +501,21 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
+    if (scribbleSvgGrid) {
+        scribbleSvgGrid.addEventListener("click", (e) => {
+            const chip = e.target.closest("[data-scribble-id]");
+            if (!chip) return;
+            const scribbleId = chip.getAttribute("data-scribble-id");
+            const idx = selectedScribbles.indexOf(scribbleId);
+            if (idx >= 0) selectedScribbles.splice(idx, 1);
+            else {
+                if (selectedScribbles.length >= 5) selectedScribbles.shift();
+                selectedScribbles.push(scribbleId);
+            }
+            renderScribblePicker();
+        });
+    }
+
     function renderScribblePicker() {
         if (!scribbleCountTag || !scribbleSvgGrid) return;
         scribbleCountTag.textContent = `${selectedScribbles.length} / 5`;
@@ -481,17 +526,9 @@ document.addEventListener("DOMContentLoaded", () => {
             const btn = document.createElement("button");
             btn.type = "button";
             btn.className = "scribble-svg-chip" + (isSel ? " selected" : "");
+            btn.setAttribute("data-scribble-id", item.id);
             btn.title = item.label;
             btn.innerHTML = `${makeScribbleSvg(item)}<span>${item.label}</span>`;
-            btn.addEventListener("click", () => {
-                const idx = selectedScribbles.indexOf(item.id);
-                if (idx >= 0) selectedScribbles.splice(idx, 1);
-                else {
-                    if (selectedScribbles.length >= 5) selectedScribbles.shift();
-                    selectedScribbles.push(item.id);
-                }
-                renderScribblePicker();
-            });
             scribbleSvgGrid.appendChild(btn);
         });
     }
@@ -509,6 +546,7 @@ document.addEventListener("DOMContentLoaded", () => {
        ========================================================= */
     const welcomeOverlay = document.getElementById("welcome-overlay");
     const welcomeScatterField = document.getElementById("welcome-scatter-field");
+    const appBgScribbles = document.getElementById("app-bg-scribbles");
     const welcomeGreetingEl = document.getElementById("welcome-greeting");
     const welcomeDateSubEl = document.getElementById("welcome-date-sub");
     const welcomeBigClockEl = document.getElementById("welcome-big-clock");
@@ -692,10 +730,10 @@ document.addEventListener("DOMContentLoaded", () => {
     function getRequiredPresenceSecs(targetNetSecs, smokeSecs = 0) {
         const cleanNet = Math.max(0, targetNetSecs);
         const cleanSmoke = Math.max(0, smokeSecs);
-        if (cleanNet + cleanSmoke < 23400) return cleanNet + cleanSmoke;
+        if (cleanNet + cleanSmoke < 23460) return cleanNet + cleanSmoke;
         const deduct30 = Math.max(1800, cleanSmoke);
         const presWith30 = cleanNet + deduct30;
-        if (presWith30 < 35100) return presWith30;
+        if (presWith30 < 35160) return presWith30;
         const deduct45 = Math.max(2700, cleanSmoke);
         return cleanNet + deduct45;
     }
@@ -776,9 +814,9 @@ document.addEventListener("DOMContentLoaded", () => {
             return `${format2(d.getHours())}:${format2(d.getMinutes())}:${format2(d.getSeconds())}`;
         };
 
-        const limit30TargetSecs = 6 * 3600 + 29 * 60 + 59;
-        const start45PhaseSecs  = 6 * 3600 + 30 * 60;
-        const limit45TargetSecs = 9 * 3600 + 44 * 60 + 59;
+        const limit30TargetSecs = 6 * 3600 + 30 * 60 + 59;
+        const start45PhaseSecs  = 6 * 3600 + 31 * 60;
+        const limit45TargetSecs = 9 * 3600 + 45 * 60 + 59;
 
         if (presVal <= limit30TargetSecs) {
             const remainingSecs = limit30TargetSecs - presVal;
@@ -859,7 +897,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!orbModeActive) return;
         const dx = clientX - orbStartX;
         const dy = clientY - orbStartY;
-        btnWelcomeAction.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
+        btnWelcomeAction.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
 
         const prevDecision = orbArmedDecision;
         if (dy <= -PHI_THRESHOLD_PX) orbArmedDecision = "finalize";
@@ -934,6 +972,8 @@ document.addEventListener("DOMContentLoaded", () => {
             const sizeJitter = 0.55 + rng() * 0.95;
             const finalPx = Math.round(basePx * sizeJitter);
             const alpha = (0.25 + rng() * 0.25).toFixed(2);
+            const svgScale = Math.max(0.5, finalPx / 36);
+            const strokeW = (2.05 / Math.pow(svgScale, 0.55)).toFixed(2);
 
             const node = document.createElement("div");
             node.className = "scatter-node";
@@ -942,6 +982,7 @@ document.addEventListener("DOMContentLoaded", () => {
             node.style.setProperty("--base-rot", `${rotDeg}deg`);
             node.style.setProperty("--icon-size", `${finalPx}px`);
             node.style.setProperty("--icon-alpha", alpha);
+            node.style.setProperty("--scribble-stroke", strokeW);
 
             node.innerHTML = `<div class="scatter-rot-wrap"><div class="scatter-anim-wrap">${makeScribbleSvg(iconObj)}</div></div>`;
 
@@ -953,6 +994,64 @@ document.addEventListener("DOMContentLoaded", () => {
 
             welcomeScatterField.appendChild(node);
             if (idx % 4 === 0) setTimeout(() => triggerNodeMicroAnim(node, "anim-pixel-spin"), 160 + idx * 75);
+        });
+        renderAppBgScribbles();
+    }
+
+    function renderAppBgScribbles() {
+        if (!appBgScribbles) return;
+        appBgScribbles.innerHTML = "";
+        if (selectedScribbles.length === 0) return;
+
+        const activeIcons = selectedScribbles
+            .map(id => SCRIBBLE_ICONS.find(ic => ic.id === id))
+            .filter(Boolean);
+        if (activeIcons.length === 0) return;
+
+        const todaySeed = parseInt(getTodayStr().replace(/-/g, ""), 10) + selectedScribbles.join("").length * 197 + 4219;
+        const rng = createSeededRng(todaySeed);
+
+        const sizeNorm = scribbleSizePct / 100;
+        const scaleFactor = 0.58 + Math.pow(sizeNorm, 1.15) * 1.78;
+        const basePx = Math.round(54 * scaleFactor);
+        const minDistPct = Math.max(7.2, 6.2 + sizeNorm * 7.5);
+        const targetCount = Math.max(10, Math.round(30 - sizeNorm * 15));
+
+        const placed = [];
+        let attempts = 0;
+        while (placed.length < targetCount && attempts < 600) {
+            attempts++;
+            const x = 4 + rng() * 92;
+            const y = 4 + rng() * 92;
+            let tooClose = false;
+            for (const pt of placed) {
+                const dx = (pt.x - x) * 0.65;
+                const dy = (pt.y - y);
+                if (Math.hypot(dx, dy) < minDistPct) { tooClose = true; break; }
+            }
+            if (tooClose) continue;
+            placed.push({ x, y });
+        }
+
+        placed.forEach((pt, idx) => {
+            const iconObj = activeIcons[idx % activeIcons.length];
+            const rotDeg = Math.round((rng() - 0.5) * 90);
+            const sizeJitter = 0.55 + rng() * 0.95;
+            const finalPx = Math.round(basePx * sizeJitter);
+            const alpha = (0.52 + rng() * 0.26).toFixed(2);
+            const svgScale = Math.max(0.5, finalPx / 36);
+            const strokeW = (2.05 / Math.pow(svgScale, 0.55)).toFixed(2);
+
+            const node = document.createElement("div");
+            node.className = "app-bg-scribble-node";
+            node.style.left = `${pt.x.toFixed(1)}%`;
+            node.style.top = `${pt.y.toFixed(1)}%`;
+            node.style.setProperty("--base-rot", `${rotDeg}deg`);
+            node.style.setProperty("--icon-size", `${finalPx}px`);
+            node.style.setProperty("--icon-alpha", alpha);
+            node.style.setProperty("--scribble-stroke", strokeW);
+            node.innerHTML = makeScribbleSvg(iconObj);
+            appBgScribbles.appendChild(node);
         });
     }
 
@@ -1014,11 +1113,9 @@ document.addEventListener("DOMContentLoaded", () => {
         if (orbModeActive) return;
         if (welcomeActionMode === "go") {
             btnWelcomeAction.classList.add("mode-go");
-            btnWelcomeMenu.classList.add("mode-go");
             welcomeActionTitle.textContent = "Gehen";
         } else {
             btnWelcomeAction.classList.remove("mode-go");
-            btnWelcomeMenu.classList.remove("mode-go");
             welcomeActionTitle.textContent = "Kommen";
         }
     }
@@ -1316,7 +1413,19 @@ document.addEventListener("DOMContentLoaded", () => {
         else updateAmpelPill();
     }
 
-    if (userNameInput) userNameInput.addEventListener("input", persistAllSettings);
+    let persistDebounceTimer = null;
+    function schedulePersistAllSettings() {
+        clearTimeout(persistDebounceTimer);
+        persistDebounceTimer = setTimeout(() => {
+            persistDebounceTimer = null;
+            persistAllSettings();
+        }, 180);
+    }
+
+    if (userNameInput) {
+        userNameInput.addEventListener("input", schedulePersistAllSettings);
+        userNameInput.addEventListener("change", persistAllSettings);
+    }
     if (glzBaseDateInput) glzBaseDateInput.addEventListener("change", persistAllSettings);
 
     function syncPhrasesSettingsUI() {
@@ -1334,8 +1443,14 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     if (phraseGreetingSelect) phraseGreetingSelect.addEventListener("change", persistAllSettings);
     if (phraseFarewellSelect) phraseFarewellSelect.addEventListener("change", persistAllSettings);
-    if (phraseGreetingCustomInput) phraseGreetingCustomInput.addEventListener("input", persistAllSettings);
-    if (phraseFarewellCustomInput) phraseFarewellCustomInput.addEventListener("input", persistAllSettings);
+    if (phraseGreetingCustomInput) {
+        phraseGreetingCustomInput.addEventListener("input", schedulePersistAllSettings);
+        phraseGreetingCustomInput.addEventListener("change", persistAllSettings);
+    }
+    if (phraseFarewellCustomInput) {
+        phraseFarewellCustomInput.addEventListener("input", schedulePersistAllSettings);
+        phraseFarewellCustomInput.addEventListener("change", persistAllSettings);
+    }
 
     function syncSollWidgetSettingsUI() {
         if (sollWidgetOptionsWrap) {
@@ -1446,8 +1561,9 @@ document.addEventListener("DOMContentLoaded", () => {
         asymIntensitySlider.addEventListener("input", () => {
             appAsymIntensity = applyAsymIntensity(asymIntensitySlider.value);
             if (asymIntensityVal) asymIntensityVal.textContent = appAsymIntensity;
-            persistAllSettings();
+            schedulePersistAllSettings();
         });
+        asymIntensitySlider.addEventListener("change", persistAllSettings);
     }
 
     function updatePauseNotifyUI() {
@@ -1464,12 +1580,16 @@ document.addEventListener("DOMContentLoaded", () => {
                     pauseNotifyCheck.checked = false;
                     updatePauseNotifyUI();
                     persistAllSettings();
+                    alert("Benachrichtigungen werden in diesem Browser-Tab nicht unterstützt (auf iOS erst nach „Zum Home-Bildschirm hinzufügen“).");
                     return;
                 }
                 let perm = Notification.permission;
                 if (perm === "default") perm = await Notification.requestPermission();
                 if (perm !== "granted") {
                     pauseNotifyCheck.checked = false;
+                    if (perm === "denied") {
+                        alert("Benachrichtigungen sind in den Browser-Einstellungen blockiert.");
+                    }
                 } else {
                     pauseNotifyEnabled = true;
                     pauseNotifyLeadMins = Math.min(60, Math.max(1, parseInt(pauseNotifyLeadInput ? pauseNotifyLeadInput.value : 10, 10) || 10));
@@ -1501,7 +1621,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function saveTodaySmokeData() {
         const todayStr = getTodayStr();
-        const currentDay = getDayData(todayStr) || { status: 'work', startH: '', startM: '', endH: '', endM: '' };
+        const dow = new Date().getDay();
+        const defaultStatus = getHolidayName(todayStr) ? 'holiday' : ((dow === 0 || dow === 6) ? 'free' : 'work');
+        const currentDay = getDayData(todayStr) || { status: defaultStatus, startH: '', startM: '', endH: '', endM: '' };
         currentDay.smokeCount = todaySmokeCount;
         currentDay.smokeTotalMins = todaySmokeCount * smokeMinutesPerBreak;
         currentDay.dayFinalized = todayFinalized;
@@ -1530,7 +1652,22 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const canvas = document.getElementById("colorWheel");
     const ctx = canvas ? canvas.getContext("2d") : null;
-    const radius = canvas ? canvas.width / 2 : 0;
+    const wheelCssSize = 165;
+    const radius = wheelCssSize / 2;
+
+    function syncColorWheelCanvasSize() {
+        if (!canvas || !ctx) return;
+        const dpr = Math.min(3, window.devicePixelRatio || 1);
+        const targetW = Math.round(wheelCssSize * dpr);
+        const targetH = Math.round(wheelCssSize * dpr);
+        if (canvas.width !== targetW || canvas.height !== targetH) {
+            canvas.width = targetW;
+            canvas.height = targetH;
+            canvas.style.width = `${wheelCssSize}px`;
+            canvas.style.height = `${wheelCssSize}px`;
+        }
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
 
     function drawWheelDot(hueAngle, dotRadius) {
         if (!ctx) return;
@@ -1546,18 +1683,43 @@ document.addEventListener("DOMContentLoaded", () => {
         ctx.stroke();
     }
 
+    let wheelCacheCanvas = null;
+    let wheelCacheLightness = null;
+    let wheelCacheDpr = null;
+
+    function ensureWheelCache(dpr) {
+        const wheelL = Math.min(72, appLightness + 12);
+        if (wheelCacheCanvas && wheelCacheLightness === wheelL && wheelCacheDpr === dpr) return;
+        if (!wheelCacheCanvas) wheelCacheCanvas = document.createElement("canvas");
+        wheelCacheCanvas.width = Math.round(wheelCssSize * dpr);
+        wheelCacheCanvas.height = Math.round(wheelCssSize * dpr);
+        const cctx = wheelCacheCanvas.getContext("2d");
+        if (!cctx) return;
+        cctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        cctx.clearRect(0, 0, wheelCssSize, wheelCssSize);
+        for (let angle = 0; angle < 360; angle++) {
+            cctx.beginPath();
+            cctx.moveTo(radius, radius);
+            cctx.arc(radius, radius, radius, (angle - 0.5) * Math.PI / 180, (angle + 1.5) * Math.PI / 180);
+            cctx.closePath();
+            cctx.fillStyle = `oklch(${wheelL}% 0.18 ${angle})`;
+            cctx.fill();
+        }
+        wheelCacheLightness = wheelL;
+        wheelCacheDpr = dpr;
+    }
+
     function drawColorWheel() {
         if (!ctx) return;
-        for (let angle = 0; angle < 360; angle++) {
-            ctx.beginPath();
-            ctx.moveTo(radius, radius);
-            ctx.arc(radius, radius, radius, (angle - 0.5) * Math.PI / 180, (angle + 1.5) * Math.PI / 180);
-            ctx.closePath();
-            ctx.fillStyle = `hsl(${angle}, 100%, ${appLightness}%)`;
-            ctx.fill();
+        syncColorWheelCanvasSize();
+        const dpr = Math.min(3, window.devicePixelRatio || 1);
+        ensureWheelCache(dpr);
+        ctx.clearRect(0, 0, wheelCssSize, wheelCssSize);
+        if (wheelCacheCanvas) {
+            ctx.drawImage(wheelCacheCanvas, 0, 0, wheelCssSize, wheelCssSize);
         }
         drawWheelDot(appHue + 120, 4.5);
-        drawWheelDot(appHue + 150, 4.5);
+        drawWheelDot(appHue + 240, 4.5);
         drawWheelDot(appHue, 8);
     }
 
@@ -1567,8 +1729,9 @@ document.addEventListener("DOMContentLoaded", () => {
             if (lightnessVal) lightnessVal.textContent = appLightness;
             applyThemeColors(appHue, appLightness);
             drawColorWheel();
-            persistAllSettings();
+            schedulePersistAllSettings();
         });
+        lightnessSlider.addEventListener("change", persistAllSettings);
     }
 
     function handleColorPick(e) {
@@ -1576,8 +1739,8 @@ document.addEventListener("DOMContentLoaded", () => {
         if (e.cancelable) e.preventDefault();
         const rect = canvas.getBoundingClientRect();
         const pt = (e.touches && e.touches.length > 0) ? e.touches[0] : e;
-        const x = pt.clientX - rect.left - radius;
-        const y = pt.clientY - rect.top - radius;
+        const x = pt.clientX - rect.left - (rect.width / 2);
+        const y = pt.clientY - rect.top - (rect.height / 2);
         let angle = Math.atan2(y, x) * 180 / Math.PI;
         if (angle < 0) angle += 360;
         appHue = Math.round(angle);
@@ -1662,7 +1825,11 @@ document.addEventListener("DOMContentLoaded", () => {
             btn.textContent = "Suche...";
             btn.disabled = true;
         }
-        await forceAppReload();
+        const didReload = await forceAppReload();
+        if (!didReload && btn) {
+            btn.textContent = "↻ Update erzwingen";
+            btn.disabled = false;
+        }
     });
 
     // Einstellungen-Inputs am Keypad registrieren
@@ -1744,7 +1911,7 @@ document.addEventListener("DOMContentLoaded", () => {
         startTime.setHours(hours, minutes, seconds, 0);
         const addS = (s) => new Date(startTime.getTime() + (s + totalGapSecs) * 1000);
         const formatT = (d) => `${format2(d.getHours())}:${format2(d.getMinutes())}:${format2(d.getSeconds())}`;
-        return { limit30Time: formatT(addS(6 * 3600 + 30 * 60)), limit45Time: formatT(addS(9 * 3600 + 45 * 60)) };
+        return { limit30Time: formatT(addS(6 * 3600 + 31 * 60)), limit45Time: formatT(addS(9 * 3600 + 46 * 60)) };
     }
 
     function checkPauseNotifications() {
@@ -1768,7 +1935,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const leadSecs = pauseNotifyLeadMins * 60;
         const { limit30Time, limit45Time } = computePauseBoundaryTimes();
 
-        const limit30Secs = 23400;
+        const limit30Secs = 23460;
         if (totalPresSecs >= (limit30Secs - leadSecs) && totalPresSecs < (limit30Secs + 180)) {
             const key30 = `notified_p30_${todayStr}`;
             if (!storageGet(key30)) {
@@ -1778,7 +1945,7 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         }
 
-        const limit45Secs = 35100;
+        const limit45Secs = 35160;
         if (totalPresSecs >= (limit45Secs - leadSecs) && totalPresSecs < (limit45Secs + 180)) {
             const key45 = `notified_p45_${todayStr}`;
             if (!storageGet(key45)) {
@@ -1791,7 +1958,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function updateBreakBarUI() {
         if (!sessionsBreakBar || !sessionsGapSum) return;
-        const hasOpenLast = !!(todaySessions.length > 0 && todaySessions[todaySessions.length - 1].start && !todaySessions[todaySessions.length - 1].end);
+        const lastSess = todaySessions.length > 0 ? todaySessions[todaySessions.length - 1] : null;
+        const hasOpenLast = !!(lastSess && lastSess.start && (!lastSess.end || !lastSess.end.h));
         const { totalGapSecs } = getSessionMetrics(hasOpenLast ? getNowSecsOfDay() : null);
         if (totalGapSecs > 0) {
             sessionsBreakBar.style.display = "flex";
@@ -1816,6 +1984,50 @@ document.addEventListener("DOMContentLoaded", () => {
             clockValidationHint.style.display = hasInvalidRange ? "block" : "none";
         }
         return !hasInvalidRange;
+    }
+
+    function syncTimeBlockFromInputs(blk, startInp, endInp, finalize) {
+        if (!blk || !startInp || !endInp) return;
+        if (finalize && startInp.value.trim()) {
+            const finS = finalizeHhMmDigits(startInp.value);
+            startInp.value = finS !== null ? finS : "";
+        }
+        if (finalize && endInp.value.trim()) {
+            const finE = finalizeHhMmDigits(endInp.value);
+            endInp.value = finE !== null ? finE : "";
+        }
+
+        const ps = parseHhMmString(startInp.value);
+        const pe = parseHhMmString(endInp.value);
+
+        if (!ps) {
+            blk.start = null;
+        } else {
+            const oldS = blk.start;
+            blk.start = { h: ps.h, m: ps.m, s: (oldS && oldS.h === ps.h && oldS.m === ps.m) ? (oldS.s || "00") : "00" };
+        }
+
+        if (!pe) {
+            blk.end = null;
+        } else {
+            const oldE = blk.end;
+            blk.end = { h: pe.h, m: pe.m, s: (oldE && oldE.h === pe.h && oldE.m === pe.m) ? (oldE.s || "00") : "00" };
+        }
+    }
+
+    if (clockBlocksStack) {
+        clockBlocksStack.addEventListener("click", (e) => {
+            const delBtn = e.target.closest("[data-del-clk-idx]");
+            if (!delBtn) return;
+            closeCustomKeypad();
+            const delIdx = parseInt(delBtn.getAttribute("data-del-clk-idx"), 10);
+            if (todaySessions.length > delIdx) {
+                todaySessions.splice(delIdx, 1);
+            }
+            renderClockBlocks();
+            saveSessionsAndDay();
+            calculateAllTimes();
+        });
     }
 
     function renderClockBlocks() {
@@ -1851,19 +2063,6 @@ document.addEventListener("DOMContentLoaded", () => {
             clockBlocksStack.appendChild(row);
         });
 
-        clockBlocksStack.querySelectorAll("[data-del-clk-idx]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-                closeCustomKeypad();
-                const delIdx = parseInt(btn.getAttribute("data-del-clk-idx"), 10);
-                if (todaySessions.length > delIdx) {
-                    todaySessions.splice(delIdx, 1);
-                }
-                renderClockBlocks();
-                saveSessionsAndDay();
-                calculateAllTimes();
-            });
-        });
-
         const rows = Array.from(clockBlocksStack.querySelectorAll(".clock-block-row"));
         rows.forEach((row, idx) => {
             const startInp = row.querySelector(".clk-start");
@@ -1874,33 +2073,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 while (todaySessions.length <= idx) {
                     todaySessions.push({ start: null, end: null });
                 }
-                if (finalize && startInp.value.trim()) {
-                    const finS = finalizeHhMmDigits(startInp.value);
-                    startInp.value = finS !== null ? finS : "";
-                }
-                if (finalize && endInp.value.trim()) {
-                    const finE = finalizeHhMmDigits(endInp.value);
-                    endInp.value = finE !== null ? finE : "";
-                }
-
-                const ps = parseHhMmString(startInp.value);
-                const pe = parseHhMmString(endInp.value);
-                const blk = todaySessions[idx];
-
-                if (!ps) {
-                    blk.start = null;
-                } else {
-                    const oldS = blk.start;
-                    blk.start = { h: ps.h, m: ps.m, s: (oldS && oldS.h === ps.h && oldS.m === ps.m) ? (oldS.s || "00") : "00" };
-                }
-
-                if (!pe) {
-                    blk.end = null;
-                } else {
-                    const oldE = blk.end;
-                    blk.end = { h: pe.h, m: pe.m, s: (oldE && oldE.h === pe.h && oldE.m === pe.m) ? (oldE.s || "00") : "00" };
-                }
-
+                syncTimeBlockFromInputs(todaySessions[idx], startInp, endInp, finalize);
                 updateClockValidationUI();
                 if (finalize) {
                     saveSessionsAndDay();
@@ -1943,6 +2116,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         const dow = new Date().getDay();
+        const holidayNameToday = getHolidayName(todayStr);
         if (validPersistSessions.length === 0 && todaySmokeCount === 0 && !todayFinalized && (dow === 0 || dow === 6)) {
             storageRemove("day_" + todayStr);
             return;
@@ -1953,8 +2127,9 @@ document.addEventListener("DOMContentLoaded", () => {
         const lastEnd = (lastSess && lastSess.end && lastSess.end.h !== "") ? lastSess.end : null;
         const { totalPresSecs } = getSessionMetricsFromList(validPersistSessions, null);
 
-        let currentDay = getDayData(todayStr) || { status: 'work' };
-        if (validPersistSessions.length > 0 && currentDay.status === 'free') currentDay.status = 'work';
+        const defaultStatus = holidayNameToday ? 'holiday' : ((dow === 0 || dow === 6) ? 'free' : 'work');
+        let currentDay = getDayData(todayStr) || { status: defaultStatus };
+        if (validPersistSessions.length > 0 && (currentDay.status === 'free' || currentDay.status === 'holiday')) currentDay.status = 'work';
         currentDay.startH = firstStart ? firstStart.h : '';
         currentDay.startM = firstStart ? firstStart.m : '';
         currentDay.endH = lastEnd ? lastEnd.h : '';
@@ -2090,8 +2265,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function getDeductionDetails(totalPresSecs, smokeSecs) {
         let legalPauseSecs = 0;
-        if (totalPresSecs >= 35100) legalPauseSecs = 45 * 60;
-        else if (totalPresSecs >= 23400) legalPauseSecs = 30 * 60;
+        if (totalPresSecs >= 35160) legalPauseSecs = 45 * 60;
+        else if (totalPresSecs >= 23460) legalPauseSecs = 30 * 60;
         const totalDeductSecs = Math.max(legalPauseSecs, smokeSecs);
         return { netSecs: Math.max(0, totalPresSecs - totalDeductSecs), totalDeductSecs };
     }
@@ -2401,6 +2576,16 @@ document.addEventListener("DOMContentLoaded", () => {
         editingDraft = null;
     }
 
+    if (dayEditorBlocksList) {
+        dayEditorBlocksList.addEventListener("click", (e) => {
+            const delBtn = e.target.closest("[data-del-idx]");
+            if (!delBtn || !editingDraft) return;
+            closeCustomKeypad();
+            editingDraft.sessions.splice(parseInt(delBtn.getAttribute("data-del-idx"), 10), 1);
+            renderDayEditor();
+        });
+    }
+
     function renderDayEditor() {
         if (!editingDraft) return;
         document.querySelectorAll("#day-status-chips .day-status-chip").forEach(chip => {
@@ -2447,44 +2632,13 @@ document.addEventListener("DOMContentLoaded", () => {
             dayEditorBlocksList.appendChild(card);
         });
 
-        dayEditorBlocksList.querySelectorAll("[data-del-idx]").forEach(btn => {
-            btn.addEventListener("click", (e) => {
-                closeCustomKeypad();
-                editingDraft.sessions.splice(parseInt(e.target.getAttribute("data-del-idx"), 10), 1);
-                renderDayEditor();
-            });
-        });
-
         dayEditorBlocksList.querySelectorAll(".editor-block-card").forEach((card, idx) => {
             const startInp = card.querySelector(".ed-start");
             const endInp = card.querySelector(".ed-end");
 
             const syncBlockFromInputs = (finalize) => {
                 if (!editingDraft || !editingDraft.sessions[idx]) return;
-                if (finalize && startInp.value.trim()) {
-                    const finS = finalizeHhMmDigits(startInp.value);
-                    startInp.value = finS !== null ? finS : "";
-                }
-                if (finalize && endInp.value.trim()) {
-                    const finE = finalizeHhMmDigits(endInp.value);
-                    endInp.value = finE !== null ? finE : "";
-                }
-
-                const blk = editingDraft.sessions[idx];
-                const ps = parseHhMmString(startInp.value);
-                const pe = parseHhMmString(endInp.value);
-
-                if (!ps) blk.start = null;
-                else {
-                    const oldS = blk.start;
-                    blk.start = { h: ps.h, m: ps.m, s: (oldS && oldS.h === ps.h && oldS.m === ps.m) ? (oldS.s || "00") : "00" };
-                }
-
-                if (!pe) blk.end = null;
-                else {
-                    const oldE = blk.end;
-                    blk.end = { h: pe.h, m: pe.m, s: (oldE && oldE.h === pe.h && oldE.m === pe.m) ? (oldE.s || "00") : "00" };
-                }
+                syncTimeBlockFromInputs(editingDraft.sessions[idx], startInp, endInp, finalize);
                 updateEditorValidationUI();
             };
 
@@ -2631,8 +2785,21 @@ document.addEventListener("DOMContentLoaded", () => {
         updateAmpelPill();
     }
 
+    const weekDaysContainer = document.getElementById("week-days-container");
+    if (weekDaysContainer) {
+        weekDaysContainer.addEventListener("click", (e) => {
+            const row = e.target.closest(".week-row[data-date-str]");
+            if (!row) return;
+            openDayEditor(
+                row.getAttribute("data-date-str"),
+                row.getAttribute("data-title-text"),
+                row.getAttribute("data-default-status")
+            );
+        });
+    }
+
     function buildWeekView() {
-        const container = document.getElementById("week-days-container");
+        const container = weekDaysContainer || document.getElementById("week-days-container");
         if (!container) return;
         container.innerHTML = "";
 
@@ -2695,7 +2862,10 @@ document.addEventListener("DOMContentLoaded", () => {
             } else middleHtml = `<div class="day-status-note">${(isSaturday || isSunday) ? 'Wochenende (frei)' : 'Gleitzeitabbau'}</div>`;
 
             row.innerHTML = `<div class="day-label"><strong>${dayShort[i]}</strong><span>${dateShort}${smokeSub}${splitSub}${finalSub}</span></div>${middleHtml}<div class="status-badge-pill" data-status="${saved.status}">${statusLabels[saved.status] || 'Arbeit'}</div>`;
-            row.addEventListener("click", () => openDayEditor(dateStr, `${dayFullNames[i]}, ${dateShort}${currDate.getFullYear()}`, isSaturday ? 'work' : defaultStatus));
+            const editorDefaultStatus = holidayName ? 'holiday' : (isSaturday ? 'work' : defaultStatus);
+            row.setAttribute("data-date-str", dateStr);
+            row.setAttribute("data-title-text", `${dayFullNames[i]}, ${dateShort}${currDate.getFullYear()}`);
+            row.setAttribute("data-default-status", editorDefaultStatus);
             container.appendChild(row);
 
             if (saved.status === 'work') {
@@ -2789,8 +2959,9 @@ document.addEventListener("DOMContentLoaded", () => {
     }, { passive: true });
 
     /* INITIALISIERUNG HEUTIGER SITZUNG */
+    let activeAppDateStr = getTodayStr();
     try {
-        const todayStr = getTodayStr();
+        const todayStr = activeAppDateStr;
         const savedSessionsRaw = storageGet("savedTodaySessions");
         if (savedSessionsRaw) {
             const parsed = JSON.parse(savedSessionsRaw);
@@ -2820,7 +2991,44 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!dismissedToday && !hasTimesToday) openWelcomeScreen("come", true);
 
     /* LIVE-UHR & TIMER */
+    function handleDateRollover(newDateStr) {
+        activeAppDateStr = newDateStr;
+        const newDayData = getDayData(newDateStr);
+        todaySessions = (newDayData && Array.isArray(newDayData.sessions)) ? newDayData.sessions : [];
+        todaySmokeCount = (newDayData && typeof newDayData.smokeCount === "number") ? newDayData.smokeCount : 0;
+        todayFinalized = !!(newDayData && newDayData.dayFinalized);
+        try {
+            const raw = storageGet("savedTodaySessions");
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (parsed.date === newDateStr && Array.isArray(parsed.sessions)) {
+                    todaySessions = parsed.sessions;
+                } else {
+                    storageRemove("savedTodaySessions");
+                }
+            }
+        } catch (e) {
+            storageRemove("savedTodaySessions");
+        }
+        updateSmokerUI();
+        renderClockBlocks();
+        welcomeActionMode = getLogicalNextMode();
+        syncActionButtonVisuals();
+        calculateAllTimes();
+        if (welcomeOverlay && welcomeOverlay.classList.contains("active")) {
+            renderWelcomeScatter();
+            updateWelcomeGreetingText();
+        }
+        if (viewWeek && viewWeek.classList.contains("active")) buildWeekView();
+        else updateAmpelPill();
+    }
+
     function tickLiveEngine() {
+        const currentTodayStr = getTodayStr();
+        if (currentTodayStr !== activeAppDateStr) {
+            handleDateRollover(currentTodayStr);
+        }
+
         const now = new Date();
         const hh = format2(now.getHours());
         const timeStr = `${hh}:${format2(now.getMinutes())}:${format2(now.getSeconds())}`;
@@ -2858,9 +3066,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
     document.addEventListener("pointerdown", (e) => {
         if (!("vibrate" in navigator)) return;
-        const target = e.target.closest("button, .kg-pill, .week-row, .settings-nav-card, .section-accordion-btn, .scribble-svg-chip, .day-status-chip, .widget-mode-pill, .icon-variant-card, .kp-key");
-        if (target && !target.disabled) {
-            try { navigator.vibrate(5); } catch (err) {}
+        const target = e.target.closest("button, .kg-pill, .week-row, .settings-nav-card, .section-accordion-btn, .scribble-svg-chip, .day-status-chip, .widget-mode-pill, .icon-variant-card");
+        if (target && !target.disabled && !target.closest(".kp-key, .keypad-close-btn, .keypad-bound-input")) {
+            safeVibrate(5);
         }
     }, { passive: true });
 

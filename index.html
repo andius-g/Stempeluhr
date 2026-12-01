@@ -1,23 +1,23 @@
 <!DOCTYPE html>
 <!-- =========================================================
-     STEMPELUHR & WOCHENÜBERSICHT — VERSION 2.0.6
+     STEMPELUHR & WOCHENÜBERSICHT — VERSION 2.0.9
      ========================================================= -->
 <html lang="de">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" id="meta-theme-color" content="#f4ecf3">
-    <title>Stempeluhr & Wochenübersicht (v2.0.6)</title>
+    <title>Stempeluhr & Wochenübersicht (v2.0.9)</title>
 
     <link rel="manifest" id="app-manifest-link" href="./manifest.json">
     <link rel="icon" id="fav-32" type="image/png" sizes="32x32" href="./favicon_32.png">
     <link rel="icon" id="fav-192" type="image/png" sizes="192x192" href="./favicon_192.png">
     <link rel="icon" id="fav-base" href="./favicon.png" type="image/png">
     <link rel="apple-touch-icon" id="fav-apple" sizes="180x180" href="./favicon_180.png">
-    <link rel="stylesheet" href="./styles.css?v=206">
+    <link rel="stylesheet" href="./styles.css?v=209">
 
     <script>
-        const APP_VERSION = "2.0.6";
+        const APP_VERSION = "2.0.9";
         window.hslToHex = function(h, s, l) {
             h = ((h % 360) + 360) % 360;
             s /= 100; l /= 100;
@@ -83,19 +83,20 @@
 
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="Stempeluhr">
 
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" crossorigin="anonymous" defer></script>
-    <script src="./scribbles.js?v=206" defer></script>
-    <script src="./holidays-nds.js?v=206" defer></script>
-    <script src="./phrases.js?v=206" defer></script>
-    <script src="./pdf-export.js?v=206" defer></script>
-    <script src="./keypad.js?v=206" defer></script>
-    <script src="./app.js?v=206" defer></script>
+    <script src="./jspdf.umd.min.js?v=421" defer></script>
+    <script src="./scribbles.js?v=209" defer></script>
+    <script src="./holidays-nds.js?v=209" defer></script>
+    <script src="./phrases.js?v=209" defer></script>
+    <script src="./pdf-export.js?v=209" defer></script>
+    <script src="./keypad.js?v=209" defer></script>
+    <script src="./app.js?v=209" defer></script>
 </head>
 <body>
     <div class="edge-bg-layer" id="edge-bg-layer"></div>
+    <div class="app-bg-scribbles" id="app-bg-scribbles" aria-hidden="true"></div>
 
     <!-- SCREEN 1: START -->
     <section class="welcome-overlay" id="welcome-overlay" aria-label="Start">
@@ -362,7 +363,7 @@
                         </div>
 
                         <div class="version-update-bar">
-                            <span id="app-version-label" style="font-weight:bold;">Version 2.0.6</span>
+                            <span id="app-version-label" style="font-weight:bold;">Version 2.0.9</span>
                             <button type="button" class="btn-force-update" id="btn-force-update">↻ Update erzwingen</button>
                         </div>
                     </div>
@@ -609,10 +610,15 @@
                             </div>
                         </div>
 
-                        <div class="section-accordion-card is-open" data-acc-group="design" id="color-wheel-accordion-card">
-                            <button type="button" class="section-accordion-btn" aria-expanded="true">
+                        <div class="section-accordion-card" data-acc-group="design" id="color-wheel-accordion-card">
+                            <button type="button" class="section-accordion-btn" aria-expanded="false">
                                 <span class="section-acc-title">Farbharmonie</span>
                                 <span class="section-acc-right">
+                                    <span class="color-mini-strip" aria-hidden="true">
+                                        <span class="color-mini-dot dot-1"></span>
+                                        <span class="color-mini-dot dot-2"></span>
+                                        <span class="color-mini-dot dot-3"></span>
+                                    </span>
                                     <span class="section-acc-meta" id="acc-meta-color">44%</span>
                                     <span class="section-acc-chevron">›</span>
                                 </span>
@@ -636,7 +642,7 @@
 
                         <div class="section-accordion-card" data-acc-group="design" id="scribble-accordion-card">
                             <button type="button" class="section-accordion-btn" id="btn-toggle-scribble-accordion" aria-expanded="false">
-                                <span class="section-acc-title">Start-Scribbles (32 Motive)</span>
+                                <span class="section-acc-title">Scribbles</span>
                                 <span class="section-acc-right">
                                     <span class="scribble-mini-strip" id="scribble-mini-strip"></span>
                                     <span class="section-acc-meta" id="scribble-accordion-meta">2/5 · 50%</span>
@@ -744,6 +750,10 @@
             <div class="settings-group">
                 <label for="pdfMonthSelect">Monat auswählen</label>
                 <input type="month" id="pdfMonthSelect" class="text-input-full">
+                <div class="pdf-month-fallback-grid" id="pdfMonthFallbackWrap" style="display:none;">
+                    <select id="pdfMonthFallbackMonth" class="harmony-select" aria-label="Monat"></select>
+                    <select id="pdfMonthFallbackYear" class="harmony-select" aria-label="Jahr"></select>
+                </div>
             </div>
             <div class="settings-group">
                 <label for="pdfUserNamePreview">Name auf dem Stundenzettel</label>
@@ -799,7 +809,7 @@
 
     <script>
       if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.register('./sw.js?v=206');
+        navigator.serviceWorker.register('./sw.js?v=209');
       }
     </script>
 </body>
