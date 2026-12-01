@@ -1,23 +1,23 @@
 <!DOCTYPE html>
 <!-- =========================================================
-     STEMPELUHR & WOCHENÜBERSICHT — VERSION 2.0.9
+     STEMPELUHR & WOCHENÜBERSICHT — VERSION 2.1.2
      ========================================================= -->
 <html lang="de">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" id="meta-theme-color" content="#f4ecf3">
-    <title>Stempeluhr & Wochenübersicht (v2.0.9)</title>
+    <title>Stempeluhr & Wochenübersicht (v2.1.2)</title>
 
     <link rel="manifest" id="app-manifest-link" href="./manifest.json">
     <link rel="icon" id="fav-32" type="image/png" sizes="32x32" href="./favicon_32.png">
     <link rel="icon" id="fav-192" type="image/png" sizes="192x192" href="./favicon_192.png">
-    <link rel="icon" id="fav-base" href="./favicon.png" type="image/png">
+    <link rel="icon" id="fav-base" href="./favicon_192.png" type="image/png">
     <link rel="apple-touch-icon" id="fav-apple" sizes="180x180" href="./favicon_180.png">
-    <link rel="stylesheet" href="./styles.css?v=209">
+    <link rel="stylesheet" href="./styles.css?v=212">
 
     <script>
-        const APP_VERSION = "2.0.9";
+        const APP_VERSION = "2.1.2";
         window.hslToHex = function(h, s, l) {
             h = ((h % 360) + 360) % 360;
             s /= 100; l /= 100;
@@ -42,7 +42,7 @@
             if (manifestEl) manifestEl.setAttribute("href", isRose ? "./manifest-rose.json" : "./manifest.json");
             if (fav32) fav32.setAttribute("href", isRose ? "./favicon_rose_32.png" : "./favicon_32.png");
             if (fav192) fav192.setAttribute("href", isRose ? "./favicon_rose_192.png" : "./favicon_192.png");
-            if (favBase) favBase.setAttribute("href", isRose ? "./favicon_rose_192.png" : "./favicon.png");
+            if (favBase) favBase.setAttribute("href", isRose ? "./favicon_rose_192.png" : "./favicon_192.png");
             if (favApple) favApple.setAttribute("href", isRose ? "./favicon_rose_180.png" : "./favicon_180.png");
             if (splashImg) splashImg.setAttribute("src", isRose ? "./favicon_rose_192.png" : "./favicon_192.png");
         };
@@ -60,7 +60,7 @@
                 if (localStorage.getItem("appIconTheme") === "rose") savedIconTheme = "rose";
             } catch (e) {}
 
-            const light = Math.min(52, Math.max(28, l));
+            const light = Math.min(48, Math.max(28, l));
             const bgHex = window.hslToHex(h + 120, 42, 95);
             const intensity = Math.min(100, Math.max(0, rawIntensity));
 
@@ -69,7 +69,7 @@
             root.style.setProperty('--hue', h);
             root.style.setProperty('--lightness', light + '%');
             root.style.setProperty('--asym-intensity', (intensity / 100).toFixed(3));
-            root.style.backgroundColor = bgHex;
+            root.style.backgroundColor = `oklch(96% 0.028 ${(h + 120) % 360}deg)`;
 
             const meta = document.getElementById("meta-theme-color");
             if (meta) meta.setAttribute("content", bgHex);
@@ -82,17 +82,15 @@
     </script>
 
     <meta name="mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="Stempeluhr">
 
-    <script src="./jspdf.umd.min.js?v=421" defer></script>
-    <script src="./scribbles.js?v=209" defer></script>
-    <script src="./holidays-nds.js?v=209" defer></script>
-    <script src="./phrases.js?v=209" defer></script>
-    <script src="./pdf-export.js?v=209" defer></script>
-    <script src="./keypad.js?v=209" defer></script>
-    <script src="./app.js?v=209" defer></script>
+    <script src="./scribbles.js?v=212" defer></script>
+    <script src="./holidays-nds.js?v=212" defer></script>
+    <script src="./phrases.js?v=212" defer></script>
+    <script src="./pdf-export.js?v=212" defer></script>
+    <script src="./keypad.js?v=212" defer></script>
+    <script src="./app.js?v=212" defer></script>
 </head>
 <body>
     <div class="edge-bg-layer" id="edge-bg-layer"></div>
@@ -131,7 +129,7 @@
                 <div class="wsw-target-time" id="wsw-target-time">--:--:--</div>
             </div>
 
-            <div class="welcome-pause-widget seq-item" data-seq="5" id="welcome-pause-widget" style="display: none;" aria-live="polite">
+            <div class="welcome-pause-widget seq-item" data-seq="5" id="welcome-pause-widget" style="display: none;">
                 <div class="wpw-top-row">
                     <span class="wpw-badge" id="wpw-badge">30-Min-Grenze</span>
                     <span class="wpw-limit-time" id="wpw-limit-time">bis --:--:--</span>
@@ -340,7 +338,7 @@
                             <button type="button" class="section-accordion-btn" aria-expanded="false">
                                 <span class="section-acc-title">Datensicherung</span>
                                 <span class="section-acc-right">
-                                    <span class="section-acc-meta" id="backup-status-pill">Noch kein Backup</span>
+                                    <span class="section-acc-meta backup-status-pill" id="backup-status-pill">Noch kein Backup</span>
                                     <span class="section-acc-chevron">›</span>
                                 </span>
                             </button>
@@ -350,7 +348,7 @@
                                     <button type="button" class="btn-backup-action" id="btn-import-backup">📂 Laden</button>
                                 </div>
                                 <button type="button" class="btn-open-pdf-export" id="btn-open-pdf-modal">
-                                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                    <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                                         <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
                                         <polyline points="14 2 14 8 20 8"></polyline>
                                         <line x1="12" y1="18" x2="12" y2="12"></line>
@@ -363,7 +361,7 @@
                         </div>
 
                         <div class="version-update-bar">
-                            <span id="app-version-label" style="font-weight:bold;">Version 2.0.9</span>
+                            <span id="app-version-label" style="font-weight:bold;">Version 2.1.2</span>
                             <button type="button" class="btn-force-update" id="btn-force-update">↻ Update erzwingen</button>
                         </div>
                     </div>
@@ -635,7 +633,7 @@
                                         <span>Helligkeit Buttons:</span>
                                         <span><span id="lightnessVal">44</span>%</span>
                                     </label>
-                                    <input type="range" id="lightnessSlider" min="28" max="52" value="44">
+                                    <input type="range" id="lightnessSlider" min="28" max="48" value="44">
                                 </div>
                             </div>
                         </div>
@@ -723,9 +721,9 @@
     </div>
 
     <!-- MODAL: TAG NACHTRAGEN -->
-    <div class="modal-overlay" id="backfill-modal">
+    <div class="modal-overlay" id="backfill-modal" role="dialog" aria-modal="true" aria-label="Tag nachtragen">
         <div class="modal-content">
-            <button class="close-btn" id="btn-close-backfill-modal">&times;</button>
+            <button type="button" class="close-btn" id="btn-close-backfill-modal" aria-label="Schließen">&times;</button>
             <h2>Tag nachtragen</h2>
             <div class="settings-group">
                 <label>Wochenende der angezeigten KW:</label>
@@ -738,14 +736,14 @@
                 <label for="backfillDateInput">Datum wählen:</label>
                 <input type="date" id="backfillDateInput" class="text-input-full">
             </div>
-            <button class="settings-save" id="btn-confirm-backfill">Zeiten eintragen</button>
+            <button type="button" class="settings-save" id="btn-confirm-backfill">Zeiten eintragen</button>
         </div>
     </div>
 
     <!-- MODAL: MONATS-PDF -->
-    <div class="modal-overlay" id="pdf-export-modal">
+    <div class="modal-overlay" id="pdf-export-modal" role="dialog" aria-modal="true" aria-label="Monats-PDF Export">
         <div class="modal-content">
-            <button class="close-btn" id="btn-close-pdf-modal">&times;</button>
+            <button type="button" class="close-btn" id="btn-close-pdf-modal" aria-label="Schließen">&times;</button>
             <h2>Monats-PDF Export</h2>
             <div class="settings-group">
                 <label for="pdfMonthSelect">Monat auswählen</label>
@@ -767,14 +765,14 @@
                     </label>
                 </div>
             </div>
-            <button class="settings-save" id="btn-download-month-pdf">PDF herunterladen</button>
+            <button type="button" class="settings-save" id="btn-download-month-pdf">PDF herunterladen</button>
         </div>
     </div>
 
     <!-- MODAL: TAG BEARBEITEN -->
-    <div class="modal-overlay" id="day-editor-modal">
+    <div class="modal-overlay" id="day-editor-modal" role="dialog" aria-modal="true" aria-labelledby="day-editor-title">
         <div class="modal-content">
-            <button class="close-btn" id="btn-close-day-editor">&times;</button>
+            <button type="button" class="close-btn" id="btn-close-day-editor" aria-label="Schließen">&times;</button>
             <h2 id="day-editor-title">Tag bearbeiten</h2>
 
             <div class="day-status-grid" id="day-status-chips">
@@ -795,21 +793,27 @@
                 <div class="editor-smoke-bar" id="editor-smoke-bar">
                     <span style="font-weight:bold; font-size:0.92em;">🚬 Raucherpausen</span>
                     <div class="editor-smoke-btns">
-                        <button type="button" class="big-step-btn" id="btn-editor-smoke-minus">−</button>
+                        <button type="button" class="big-step-btn" id="btn-editor-smoke-minus" aria-label="Raucherpause verringern">−</button>
                         <strong id="editor-smoke-val" style="font-size:1.1em; min-width:34px; text-align:center;">0×</strong>
-                        <button type="button" class="big-step-btn" id="btn-editor-smoke-plus">+</button>
+                        <button type="button" class="big-step-btn" id="btn-editor-smoke-plus" aria-label="Raucherpause erhöhen">+</button>
                     </div>
                 </div>
             </div>
 
             <button type="button" class="btn-reset-day" id="btn-reset-day-editor">🗑 Tag zurücksetzen</button>
-            <button class="settings-save" id="btn-save-day-editor">Übernehmen & Schließen</button>
+            <button type="button" class="settings-save" id="btn-save-day-editor">Übernehmen & Schließen</button>
         </div>
     </div>
 
     <script>
       if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.register('./sw.js?v=209');
+        let refreshing = false;
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+          if (refreshing) return;
+          refreshing = true;
+          window.location.reload();
+        });
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
       }
     </script>
 </body>

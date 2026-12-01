@@ -170,15 +170,21 @@
             else kpState.el.classList.add("kp-focused");
 
             const wasClosed = !keypadSheet.classList.contains("active");
+            document.body.classList.add("keypad-open");
             if (wasClosed) {
                 keypadSheet.classList.add("active");
-                requestAnimationFrame(syncViewportPosition);
+                requestAnimationFrame(() => {
+                    syncViewportPosition();
+                    try { kpState && kpState.el && kpState.el.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (e) {}
+                });
             } else {
                 syncViewportPosition();
+                try { kpState && kpState.el && kpState.el.scrollIntoView({ block: "nearest", behavior: "smooth" }); } catch (e) {}
             }
         }
 
         function close() {
+            document.body.classList.remove("keypad-open");
             if (kpState) {
                 const closing = kpState;
                 if (closing.mode === "hhmm" && closing.buffer) {
@@ -320,6 +326,7 @@
         function register(el, opts, beforeOpen = null) {
             if (!el) return;
             el._kpOpts = opts;
+            el._kpBeforeOpen = beforeOpen;
             if (boundInputs.has(el)) {
                 applyModeToInputs();
                 return;
@@ -334,10 +341,10 @@
                 e.preventDefault();
                 e.stopPropagation();
                 const now = Date.now();
-                if (now - lastOpenFire < 220) return;
+                if (now - lastOpenFire < 180) return;
                 lastOpenFire = now;
-                if (beforeOpen) beforeOpen();
-                open({ el, ...opts });
+                if (typeof el._kpBeforeOpen === "function") el._kpBeforeOpen();
+                open({ el, ...(el._kpOpts || {}) });
             });
 
             el.addEventListener("click", (e) => {
@@ -359,18 +366,21 @@
             });
 
             el.addEventListener("input", () => {
-                if (keyboardMode === "system" && opts.onCommit) opts.onCommit(el, false);
+                const curOpts = el._kpOpts || {};
+                if (keyboardMode === "system" && curOpts.onCommit) curOpts.onCommit(el, false);
             });
             el.addEventListener("change", () => {
-                if (keyboardMode === "system" && opts.onCommit) opts.onCommit(el, true);
+                const curOpts = el._kpOpts || {};
+                if (keyboardMode === "system" && curOpts.onCommit) curOpts.onCommit(el, true);
             });
             el.addEventListener("blur", () => {
                 if (keyboardMode !== "system") return;
-                if (opts.mode === "hhmm" && el.value.trim()) {
+                const curOpts = el._kpOpts || {};
+                if (curOpts.mode === "hhmm" && el.value.trim()) {
                     const fin = finalizeHhMmDigits(el.value);
                     el.value = fin !== null ? fin : "";
                 }
-                if (opts.onCommit) opts.onCommit(el, true);
+                if (curOpts.onCommit) curOpts.onCommit(el, true);
             });
 
             applyModeToInputs();
@@ -395,7 +405,7 @@
                     e.preventDefault();
                     e.stopPropagation();
                     const now = Date.now();
-                    if (now - lastKeyPressTime < 90) return;
+                    if (now - lastKeyPressTime < 35) return;
                     lastKeyPressTime = now;
                     onFeedback(keyBtn, "light");
                     const action = keyBtn.getAttribute("data-kp");

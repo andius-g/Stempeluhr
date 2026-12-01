@@ -43,6 +43,21 @@ window.StempeluhrModules.initPdfExportModal = function(ctx) {
         }
     })();
 
+    let jsPdfLoadPromise = null;
+    function ensureJsPdfLoaded() {
+        if (window.jspdf && window.jspdf.jsPDF) return Promise.resolve(true);
+        if (jsPdfLoadPromise) return jsPdfLoadPromise;
+        jsPdfLoadPromise = new Promise((resolve) => {
+            const script = document.createElement("script");
+            script.src = "./jspdf.umd.min.js?v=421";
+            script.async = true;
+            script.onload = () => resolve(!!(window.jspdf && window.jspdf.jsPDF));
+            script.onerror = () => { jsPdfLoadPromise = null; resolve(false); };
+            document.head.appendChild(script);
+        });
+        return jsPdfLoadPromise;
+    }
+
     function initMonthFallback(refYear) {
         if (!pdfMonthFallbackWrap || !pdfMonthFallbackMonth || !pdfMonthFallbackYear) return;
         pdfMonthSelect.style.display = "none";
@@ -58,7 +73,9 @@ window.StempeluhrModules.initPdfExportModal = function(ctx) {
         }
         const minY = Math.min(2024, refYear - 2);
         const maxY = Math.max(2030, refYear + 2);
-        if (pdfMonthFallbackYear.options.length === 0) {
+        const existingYears = new Set(Array.from(pdfMonthFallbackYear.options).map(o => Number(o.value)));
+        if (pdfMonthFallbackYear.options.length === 0 || !existingYears.has(refYear)) {
+            pdfMonthFallbackYear.innerHTML = "";
             for (let y = minY; y <= maxY; y++) {
                 const opt = document.createElement("option");
                 opt.value = String(y);
@@ -77,6 +94,7 @@ window.StempeluhrModules.initPdfExportModal = function(ctx) {
     }
 
     btnOpenPdf.addEventListener("click", () => {
+        ensureJsPdfLoaded();
         const refDate = new Date();
         refDate.setHours(12, 0, 0, 0);
         refDate.setDate(refDate.getDate() + (getWeekOffset() * 7));
@@ -96,11 +114,12 @@ window.StempeluhrModules.initPdfExportModal = function(ctx) {
         pdfExportModal.classList.remove("active");
     });
 
-    btnDownloadPdf.addEventListener("click", () => {
+    btnDownloadPdf.addEventListener("click", async () => {
         const rawMonthVal = !supportsNativeMonth && pdfMonthFallbackYear && pdfMonthFallbackMonth
             ? `${pdfMonthFallbackYear.value}-${pdfMonthFallbackMonth.value}`
             : (pdfMonthSelect.value || "").trim();
-        if (!/^\d{4}-\d{2}$/.test(rawMonthVal)) {
+        const matchMonth = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(rawMonthVal);
+        if (!matchMonth) {
             alert("Bitte einen gültigen Monat im Format JJJJ-MM wählen.");
             return;
         }
@@ -111,7 +130,8 @@ window.StempeluhrModules.initPdfExportModal = function(ctx) {
             if (userNameInput) userNameInput.value = enteredName;
             try { localStorage.setItem("userName", enteredName); } catch (e) {}
         }
-        if (!window.jspdf || !window.jspdf.jsPDF) {
+        const loaded = await ensureJsPdfLoaded();
+        if (!loaded || !window.jspdf || !window.jspdf.jsPDF) {
             alert("PDF-Bibliothek konnte nicht geladen werden. Bitte App einmal neu laden.");
             return;
         }
@@ -251,7 +271,7 @@ window.StempeluhrModules.initPdfExportModal = function(ctx) {
         doc.rect(14, y - 4.5, 182, 8, "F");
         doc.setFont("helvetica", "bold");
         doc.setFontSize(9.5);
-        doc.text(`Monatssumme:   Soll: ${fmtHM(monthSollSecs)} h   |   Ist: ${fmtHM(monthCreditedSecs)} h (${(monthCreditedSecs / 3600).toFixed(2).replace(".", ",")} dez.)   |   Saldo: ${fmtSignedHM(monthSaldoSecs)} h (${(monthSaldoSecs / 3600).toFixed(2).replace(".", ",")})`, 16, y + 0.5);
+        doc.text(`Monatssumme:   Soll: ${fmtHM(monthSollSecs)} h   |   Ist: ${fmtHM(monthCreditedSecs)} h (${(monthCreditedSecs / 3600).toFixed(2).replace(".", ",")} dez.)   |   Saldo: ${fmtSignedHM(monthSaldoSecs)} h (${(monthSaldoSecs / 3600).toFixed(2).replace(".", ",")})`, 16, y + 0.5, { maxWidth: 178 });
 
         y += 16;
         doc.setFont("helvetica", "normal");

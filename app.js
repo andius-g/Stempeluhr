@@ -64,15 +64,16 @@ document.addEventListener("DOMContentLoaded", () => {
         } catch (e) {}
     }
 
+    const PAUSE_30_THRESHOLD_SECS = 6 * 3600 + 30 * 60; // 23400s (> 06:29:59)
+    const PAUSE_45_THRESHOLD_SECS = 9 * 3600 + 45 * 60; // 35100s (> 09:44:59)
+    const VALID_DAY_STATUSES = new Set(["work", "vacation", "sick", "holiday", "free"]);
+    const escapeHtml = (str) => String(str ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[ch]));
+
+    let glzStaticCache = null;
+    function invalidateGlzCache() { glzStaticCache = null; }
+
     function triggerSubtleFeedback(el, strength = "light") {
         safeVibrate(strength === "medium" ? 11 : 4);
-        if (el && el.classList) {
-            el.classList.remove("input-subtle-pulse", "is-pulsed");
-            void el.offsetWidth;
-            const cls = strength === "medium" ? "is-pulsed" : "input-subtle-pulse";
-            el.classList.add(cls);
-            setTimeout(() => el.classList.remove(cls), 160);
-        }
     }
 
     let keyboardMode = storageGet("keyboardMode") === "system" ? "system" : "app";
@@ -97,7 +98,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const applyKeyboardModeToInputs = () => keypad.applyModeToInputs();
 
     const versionLabelEl = document.getElementById("app-version-label");
-    if (versionLabelEl) versionLabelEl.textContent = `Version ${typeof APP_VERSION !== "undefined" ? APP_VERSION : "2.0.9"}`;
+    if (versionLabelEl) versionLabelEl.textContent = `Version ${typeof APP_VERSION !== "undefined" ? APP_VERSION : "2.1.2"}`;
 
     const liveTimeEl = document.getElementById("live-clock-time");
     const liveDayEl = document.getElementById("live-clock-day");
@@ -125,13 +126,9 @@ document.addEventListener("DOMContentLoaded", () => {
                 const regs = await navigator.serviceWorker.getRegistrations();
                 for (const reg of regs) await reg.update();
             }
-            if ('caches' in window) {
-                const names = await caches.keys();
-                await Promise.all(names.map(n => caches.delete(n)));
-            }
         } catch (err) {}
         const cleanUrl = window.location.href.split(/[?#]/)[0];
-        window.location.replace(`${cleanUrl}?v=${Date.now()}`);
+        window.location.replace(cleanUrl);
         return true;
     }
 
@@ -150,21 +147,25 @@ document.addEventListener("DOMContentLoaded", () => {
         liveClockBox.addEventListener("pointercancel", cancelHold);
     }
 
-    function getCalendarWeek(date) {
+    function getCalendarWeekInfo(date) {
         const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
         const dayNum = d.getUTCDay() || 7;
         d.setUTCDate(d.getUTCDate() + 4 - dayNum);
-        const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
-        return Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+        const isoYear = d.getUTCFullYear();
+        const yearStart = new Date(Date.UTC(isoYear, 0, 1));
+        const week = Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+        return { week, year: isoYear };
     }
+    const getCalendarWeek = (date) => getCalendarWeekInfo(date).week;
 
     function applyThemeColors(hue, lightness) {
         document.documentElement.style.setProperty('--hue', hue);
         document.documentElement.style.setProperty('--lightness', lightness + '%');
-        const bgHex = window.hslToHex(hue + 120, 42, 95);
+        const bgOklch = `oklch(96% 0.028 ${((hue + 120) % 360 + 360) % 360}deg)`;
+        const bgHex = typeof window.hslToHex === "function" ? window.hslToHex(hue + 120, 42, 95) : "#f4ecf3";
         if (metaThemeColor) metaThemeColor.setAttribute("content", bgHex);
-        document.documentElement.style.backgroundColor = bgHex;
-        if (edgeBgLayer) edgeBgLayer.style.backgroundColor = bgHex;
+        document.documentElement.style.backgroundColor = bgOklch;
+        if (edgeBgLayer) edgeBgLayer.style.backgroundColor = bgOklch;
     }
 
     function applyAsymIntensity(val) {
@@ -179,7 +180,10 @@ document.addEventListener("DOMContentLoaded", () => {
         const options = { body, icon: iconFile, badge: iconFile, tag, renotify: true };
         try {
             if ("serviceWorker" in navigator) {
-                const reg = await navigator.serviceWorker.ready;
+                const reg = await Promise.race([
+                    navigator.serviceWorker.ready,
+                    new Promise((resolve) => setTimeout(() => resolve(null), 1500))
+                ]);
                 if (reg && reg.showNotification) {
                     await reg.showNotification(title, options);
                     return;
@@ -193,7 +197,10 @@ document.addEventListener("DOMContentLoaded", () => {
         try { return JSON.parse(storageGet("day_" + dateStr)) || null; }
         catch (e) { return null; }
     }
-    const saveDayData = (dateStr, data) => storageSet("day_" + dateStr, JSON.stringify(data));
+    const saveDayData = (dateStr, data) => {
+        invalidateGlzCache();
+        storageSet("day_" + dateStr, JSON.stringify(data));
+    };
 
     function hasWeekendBooking(saved) {
         if (!saved) return false;
@@ -279,13 +286,14 @@ document.addEventListener("DOMContentLoaded", () => {
             reader.onload = (ev) => {
                 try {
                     const parsed = JSON.parse(ev.target.result);
-                    if (!parsed || parsed.app !== "Stempeluhr" || typeof parsed.storage !== "object" || !parsed.storage) {
+                    if (!parsed || parsed.app !== "Stempeluhr" || typeof parsed.storage !== "object" || !parsed.storage || Array.isArray(parsed.storage)) {
                         alert("Ungültiges Backup.");
                         return;
                     }
-                    const keys = Object.keys(parsed.storage);
-                    const dayCount = keys.filter(k => k.startsWith("day_")).length;
-                    const exportInfo = parsed.exportedAt ? new Date(parsed.exportedAt).toLocaleDateString("de-DE") : "unbekannt";
+                    const keys = Object.keys(parsed.storage).filter(k => typeof parsed.storage[k] === "string");
+                    const dayCount = keys.filter(k => /^day_\d{4}-\d{2}-\d{2}$/.test(k)).length;
+                    const parsedDate = parsed.exportedAt ? new Date(parsed.exportedAt) : null;
+                    const exportInfo = (parsedDate && !isNaN(parsedDate.getTime())) ? parsedDate.toLocaleDateString("de-DE") : "unbekannt";
                     if (!confirm(`Backup vom ${exportInfo} (${dayCount} Tage) laden?`)) return;
 
                     const snapshot = {};
@@ -296,11 +304,22 @@ document.addEventListener("DOMContentLoaded", () => {
                     try {
                         localStorage.clear();
                         keys.forEach((k) => {
-                            if (typeof parsed.storage[k] === "string") localStorage.setItem(k, parsed.storage[k]);
+                            let val = parsed.storage[k];
+                            if (/^day_\d{4}-\d{2}-\d{2}$/.test(k)) {
+                                try {
+                                    const dObj = JSON.parse(val);
+                                    if (!dObj || typeof dObj !== "object" || Array.isArray(dObj)) return;
+                                    if (!VALID_DAY_STATUSES.has(dObj.status)) dObj.status = "work";
+                                    val = JSON.stringify(dObj);
+                                } catch (e) { return; }
+                            }
+                            localStorage.setItem(k, val);
                         });
                     } catch (writeErr) {
-                        localStorage.clear();
-                        Object.keys(snapshot).forEach((k) => localStorage.setItem(k, snapshot[k]));
+                        try { localStorage.clear(); } catch (e) {}
+                        Object.keys(snapshot).forEach((k) => {
+                            try { localStorage.setItem(k, snapshot[k]); } catch (e) {}
+                        });
                         throw writeErr;
                     }
                     window.location.reload();
@@ -475,6 +494,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const btn = card.querySelector(".section-accordion-btn");
         if (!btn) return;
         btn.addEventListener("click", () => {
+            closeCustomKeypad();
             const willOpen = !card.classList.contains("is-open");
             collapseAccordionsInGroup(groupName, willOpen ? card : null);
             card.classList.toggle("is-open", willOpen);
@@ -512,7 +532,14 @@ document.addEventListener("DOMContentLoaded", () => {
                 if (selectedScribbles.length >= 5) selectedScribbles.shift();
                 selectedScribbles.push(scribbleId);
             }
-            renderScribblePicker();
+            if (scribbleCountTag) scribbleCountTag.textContent = `${selectedScribbles.length} / 5`;
+            scribbleSvgGrid.querySelectorAll("[data-scribble-id]").forEach((el) => {
+                el.classList.toggle("selected", selectedScribbles.includes(el.getAttribute("data-scribble-id")));
+            });
+            updateAccordionBadges();
+            updateSettingsNavPreviews();
+            renderWelcomeScatter();
+            schedulePersistAllSettings();
         });
     }
 
@@ -538,7 +565,10 @@ document.addEventListener("DOMContentLoaded", () => {
             scribbleSizePct = parseInt(scribbleSizeSlider.value, 10);
             if (scribbleSizeVal) scribbleSizeVal.textContent = scribbleSizePct;
             updateAccordionBadges();
+            renderWelcomeScatter();
+            schedulePersistAllSettings();
         });
+        scribbleSizeSlider.addEventListener("change", persistAllSettings);
     }
 
     /* =========================================================
@@ -727,14 +757,17 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
-    function getRequiredPresenceSecs(targetNetSecs, smokeSecs = 0) {
+    function getRequiredPresenceSecs(targetNetSecs, smokeSecs = 0, totalGapSecs = 0) {
         const cleanNet = Math.max(0, targetNetSecs);
         const cleanSmoke = Math.max(0, smokeSecs);
-        if (cleanNet + cleanSmoke < 23460) return cleanNet + cleanSmoke;
-        const deduct30 = Math.max(1800, cleanSmoke);
+        const cleanGap = Math.max(0, totalGapSecs);
+        if (cleanNet + cleanSmoke < PAUSE_30_THRESHOLD_SECS) return cleanNet + cleanSmoke;
+        const remLegal30 = Math.max(0, 1800 - cleanGap);
+        const deduct30 = Math.max(remLegal30, cleanSmoke);
         const presWith30 = cleanNet + deduct30;
-        if (presWith30 < 35160) return presWith30;
-        const deduct45 = Math.max(2700, cleanSmoke);
+        if (presWith30 < PAUSE_45_THRESHOLD_SECS) return presWith30;
+        const remLegal45 = Math.max(0, 2700 - cleanGap);
+        const deduct45 = Math.max(remLegal45, cleanSmoke);
         return cleanNet + deduct45;
     }
 
@@ -758,10 +791,12 @@ document.addEventListener("DOMContentLoaded", () => {
         const stH = parseInt(pS.h, 10);
         const stM = parseInt(pS.m, 10) || 0;
         const stS = parseInt(pS.s, 10) || 0;
-        const { totalGapSecs } = getSessionMetrics(null);
+        const lastSess = getLastFilledSession();
+        const hasOpenLast = !!(lastSess && lastSess.start && (!lastSess.end || !lastSess.end.h));
+        const { totalGapSecs } = getSessionMetrics(hasOpenLast ? getNowSecsOfDay() : null);
         const smokeSecs = getTodaySmokeSecs();
 
-        const requiredPresSecs = getRequiredPresenceSecs(sollTotalSecs, smokeSecs);
+        const requiredPresSecs = getRequiredPresenceSecs(sollTotalSecs, smokeSecs, totalGapSecs);
         const startDate = new Date();
         startDate.setHours(stH, stM, stS, 0);
         const targetDate = new Date(startDate.getTime() + (requiredPresSecs + totalGapSecs) * 1000);
@@ -814,18 +849,22 @@ document.addEventListener("DOMContentLoaded", () => {
             return `${format2(d.getHours())}:${format2(d.getMinutes())}:${format2(d.getSeconds())}`;
         };
 
-        const limit30TargetSecs = 6 * 3600 + 30 * 60 + 59;
-        const start45PhaseSecs  = 6 * 3600 + 31 * 60;
-        const limit45TargetSecs = 9 * 3600 + 45 * 60 + 59;
+        const limit30TargetSecs = PAUSE_30_THRESHOLD_SECS - 1; // 06:29:59 (23399s)
+        const limit45TargetSecs = PAUSE_45_THRESHOLD_SECS - 1; // 09:44:59 (35099s)
 
-        if (presVal <= limit30TargetSecs) {
+        if (totalGapSecs >= 2700) {
+            welcomePauseWidget.style.display = "none";
+            return;
+        }
+
+        if (presVal <= limit30TargetSecs && totalGapSecs < 1800) {
             const remainingSecs = limit30TargetSecs - presVal;
             welcomePauseWidget.classList.remove("is-warner-45");
             wpwBadge.textContent = "30-Min-Grenze";
             wpwLimitTime.textContent = `bis ${addClock(limit30TargetSecs)}`;
             wpwCountdown.textContent = formatSecsToHhMmSs(remainingSecs);
             welcomePauseWidget.style.display = "flex";
-        } else if (presVal >= start45PhaseSecs && presVal <= limit45TargetSecs) {
+        } else if (presVal <= limit45TargetSecs) {
             const remainingSecs = limit45TargetSecs - presVal;
             welcomePauseWidget.classList.add("is-warner-45");
             wpwBadge.textContent = "45er-Warner";
@@ -855,8 +894,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!animWrap) return;
         nodeEl.classList.add("is-animating");
         animWrap.classList.remove("anim-pixel-spin", "anim-pixel-pop", "anim-pixel-wiggle");
-        void animWrap.offsetWidth;
-        animWrap.classList.add(animClass);
+        requestAnimationFrame(() => animWrap.classList.add(animClass));
         setTimeout(() => {
             nodeEl.classList.remove("is-animating");
             animWrap.classList.remove("anim-pixel-spin", "anim-pixel-pop", "anim-pixel-wiggle");
@@ -866,7 +904,10 @@ document.addEventListener("DOMContentLoaded", () => {
     function resetOrbState() {
         clearTimeout(longPressGoTimer);
         longPressGoTimer = null;
-        if (orbModeActive) orbReleaseCooldownUntil = Date.now() + 150;
+        if (orbModeActive) {
+            orbReleaseCooldownUntil = Date.now() + 150;
+            setTimeout(() => { suppressNextActionClick = false; }, 120);
+        }
         orbModeActive = false;
         orbArmedDecision = null;
         orbGestureLock = false;
@@ -1121,12 +1162,13 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function openWelcomeScreen(mode = null, withBootSeq = false) {
+        closeCustomKeypad();
         const targetMode = mode || getLogicalNextMode();
         const wasAlreadyOpen = welcomeOverlay.classList.contains("active");
         welcomeActionMode = targetMode;
         syncActionButtonVisuals();
 
-        if (metaThemeColor) metaThemeColor.setAttribute("content", window.hslToHex(appHue, 44, 22));
+        if (metaThemeColor && typeof window.hslToHex === "function") metaThemeColor.setAttribute("content", window.hslToHex(appHue, 44, 22));
 
         updateWelcomeGreetingText();
         updateStampStatusUI();
@@ -1134,8 +1176,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (wasAlreadyOpen) {
             welcomeOverlay.classList.remove("welcome-mode-switch");
-            void welcomeOverlay.offsetWidth;
-            welcomeOverlay.classList.add("welcome-mode-switch");
+            requestAnimationFrame(() => welcomeOverlay.classList.add("welcome-mode-switch"));
         } else {
             welcomeOverlay.classList.add("active");
             startAmbientPixelAnimations();
@@ -1171,6 +1212,8 @@ document.addEventListener("DOMContentLoaded", () => {
     let weekOffset = 0;
 
     function setActiveMainView(targetView) {
+        const leavingMenu = viewMenu && viewMenu.classList.contains("active") && targetView !== "menu";
+        if (leavingMenu) persistAllSettings();
         if (welcomeOverlay.classList.contains("active")) closeWelcomeScreen();
         closeCustomKeypad();
         viewClock.classList.toggle("active", targetView === "clock");
@@ -1182,11 +1225,13 @@ document.addEventListener("DOMContentLoaded", () => {
             iconViewWeek.style.display = "none";
             iconViewClock.style.display = "block";
             toggleViewBtn.title = "Uhr";
+            toggleViewBtn.setAttribute("aria-label", "Uhr");
             buildWeekView();
         } else {
             iconViewWeek.style.display = "block";
             iconViewClock.style.display = "none";
             toggleViewBtn.title = "Woche";
+            toggleViewBtn.setAttribute("aria-label", "Woche");
             if (targetView === "clock") {
                 renderClockBlocks();
                 calculateAllTimes();
@@ -1241,15 +1286,19 @@ document.addEventListener("DOMContentLoaded", () => {
             if (e.touches.length === 1 && Math.abs(e.touches[0].clientX - kwBarStartX) > 22) kwBarDidSwipe = true;
         }, { passive: true });
         kwMergedSwipebar.addEventListener("touchend", (e) => {
-            if (e.changedTouches.length !== 1) return;
+            if (e.changedTouches.length !== 1) { kwBarDidSwipe = false; return; }
             const dx = e.changedTouches[0].clientX - kwBarStartX;
             if (Math.abs(dx) > 36) {
                 e.preventDefault();
                 e.stopPropagation();
                 triggerSubtleFeedback(dx < 0 ? btnNextWeek : btnPrevWeek, "medium");
                 changeWeek(dx < 0 ? 1 : -1);
+                setTimeout(() => { kwBarDidSwipe = false; }, 120);
+            } else {
+                kwBarDidSwipe = false;
             }
         });
+        kwMergedSwipebar.addEventListener("touchcancel", () => { kwBarDidSwipe = false; });
         kwMergedSwipebar.addEventListener("click", (e) => {
             if (kwBarDidSwipe) { e.preventDefault(); e.stopPropagation(); kwBarDidSwipe = false; }
         }, true);
@@ -1725,13 +1774,19 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (lightnessSlider) {
         lightnessSlider.addEventListener("input", () => {
-            appLightness = Math.min(52, Math.max(28, parseInt(lightnessSlider.value, 10)));
+            appLightness = Math.min(48, Math.max(28, parseInt(lightnessSlider.value, 10)));
             if (lightnessVal) lightnessVal.textContent = appLightness;
             applyThemeColors(appHue, appLightness);
             drawColorWheel();
             schedulePersistAllSettings();
         });
         lightnessSlider.addEventListener("change", persistAllSettings);
+    }
+
+    let hueSaveTimer = null;
+    function scheduleHueSave() {
+        clearTimeout(hueSaveTimer);
+        hueSaveTimer = setTimeout(() => { storageSet("appHue", appHue); }, 180);
     }
 
     function handleColorPick(e) {
@@ -1746,14 +1801,29 @@ document.addEventListener("DOMContentLoaded", () => {
         appHue = Math.round(angle);
         applyThemeColors(appHue, appLightness);
         drawColorWheel();
-        storageSet("appHue", appHue);
+        scheduleHueSave();
     }
 
     if (canvas) {
-        canvas.addEventListener("mousedown", (e) => { handleColorPick(e); canvas.addEventListener("mousemove", handleColorPick); });
-        window.addEventListener("mouseup", () => canvas.removeEventListener("mousemove", handleColorPick));
-        canvas.addEventListener("touchstart", (e) => { handleColorPick(e); canvas.addEventListener("touchmove", handleColorPick, { passive: false }); }, { passive: false });
-        window.addEventListener("touchend", () => canvas.removeEventListener("touchmove", handleColorPick));
+        const stopMousePick = () => {
+            window.removeEventListener("mousemove", handleColorPick);
+            storageSet("appHue", appHue);
+        };
+        const stopTouchPick = () => {
+            window.removeEventListener("touchmove", handleColorPick);
+            storageSet("appHue", appHue);
+        };
+        canvas.addEventListener("mousedown", (e) => {
+            handleColorPick(e);
+            window.addEventListener("mousemove", handleColorPick);
+        });
+        window.addEventListener("mouseup", stopMousePick);
+        canvas.addEventListener("touchstart", (e) => {
+            handleColorPick(e);
+            window.addEventListener("touchmove", handleColorPick, { passive: false });
+        }, { passive: false });
+        window.addEventListener("touchend", stopTouchPick);
+        window.addEventListener("touchcancel", stopTouchPick);
     }
 
     const settingsPageMain = document.getElementById("settings-page-main");
@@ -1877,8 +1947,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function getSessionMetricsFromList(sessionsArr, liveEndSecs = null) {
-        let totalPresSecs = 0, totalGapSecs = 0;
-        let prevValidEndSecs = null;
+        const intervals = [];
         for (let i = 0; i < sessionsArr.length; i++) {
             const sSecs = timeObjToSecs(sessionsArr[i].start);
             let eSecs = timeObjToSecs(sessionsArr[i].end);
@@ -1886,19 +1955,34 @@ document.addEventListener("DOMContentLoaded", () => {
             if (!hasExplicitEnd && liveEndSecs !== null && i === sessionsArr.length - 1 && sSecs !== null) {
                 eSecs = liveEndSecs;
             }
-            if (sSecs !== null && eSecs !== null) {
-                if (eSecs > sSecs) {
-                    totalPresSecs += (eSecs - sSecs);
-                    if (prevValidEndSecs !== null && sSecs > prevValidEndSecs) {
-                        totalGapSecs += (sSecs - prevValidEndSecs);
-                    }
-                    prevValidEndSecs = eSecs;
-                }
+            if (sSecs !== null && eSecs !== null && eSecs > sSecs) {
+                intervals.push([sSecs, eSecs]);
             }
+        }
+        if (intervals.length === 0) return { totalPresSecs: 0, totalGapSecs: 0 };
+        intervals.sort((a, b) => a[0] - b[0]);
+
+        const merged = [intervals[0].slice()];
+        for (let i = 1; i < intervals.length; i++) {
+            const cur = intervals[i];
+            const prev = merged[merged.length - 1];
+            if (cur[0] <= prev[1]) {
+                if (cur[1] > prev[1]) prev[1] = cur[1];
+            } else {
+                merged.push(cur.slice());
+            }
+        }
+
+        let totalPresSecs = 0, totalGapSecs = 0;
+        for (let i = 0; i < merged.length; i++) {
+            totalPresSecs += (merged[i][1] - merged[i][0]);
+            if (i > 0) totalGapSecs += (merged[i][0] - merged[i - 1][1]);
         }
         return { totalPresSecs, totalGapSecs };
     }
     const getSessionMetrics = (liveEndSecs = null) => getSessionMetricsFromList(todaySessions, liveEndSecs);
+
+    const notifiedKeysInMemory = new Set();
 
     function computePauseBoundaryTimes() {
         const pS = getFirstFilledStart();
@@ -1906,12 +1990,17 @@ document.addEventListener("DOMContentLoaded", () => {
         const hours = parseInt(pS.h, 10);
         const minutes = parseInt(pS.m, 10) || 0;
         const seconds = parseInt(pS.s, 10) || 0;
-        const { totalGapSecs } = getSessionMetrics(null);
+        const lastSess = getLastFilledSession();
+        const hasOpenLast = !!(lastSess && lastSess.start && (!lastSess.end || !lastSess.end.h));
+        const { totalGapSecs } = getSessionMetrics(hasOpenLast ? getNowSecsOfDay() : null);
         const startTime = new Date();
         startTime.setHours(hours, minutes, seconds, 0);
         const addS = (s) => new Date(startTime.getTime() + (s + totalGapSecs) * 1000);
         const formatT = (d) => `${format2(d.getHours())}:${format2(d.getMinutes())}:${format2(d.getSeconds())}`;
-        return { limit30Time: formatT(addS(6 * 3600 + 31 * 60)), limit45Time: formatT(addS(9 * 3600 + 46 * 60)) };
+        return {
+            limit30Time: formatT(addS(PAUSE_30_THRESHOLD_SECS)),
+            limit45Time: formatT(addS(PAUSE_45_THRESHOLD_SECS))
+        };
     }
 
     function checkPauseNotifications() {
@@ -1930,27 +2019,28 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const metrics = getSessionMetrics(nowSecs);
         const totalPresSecs = metrics.totalPresSecs > 0 ? metrics.totalPresSecs : (nowSecs - startSecs);
+        const totalGapSecs = metrics.totalGapSecs || 0;
 
         const todayStr = getTodayStr();
         const leadSecs = pauseNotifyLeadMins * 60;
         const { limit30Time, limit45Time } = computePauseBoundaryTimes();
 
-        const limit30Secs = 23460;
-        if (totalPresSecs >= (limit30Secs - leadSecs) && totalPresSecs < (limit30Secs + 180)) {
+        if (totalGapSecs < 1800 && totalPresSecs >= (PAUSE_30_THRESHOLD_SECS - leadSecs) && totalPresSecs < (PAUSE_30_THRESHOLD_SECS + 180)) {
             const key30 = `notified_p30_${todayStr}`;
-            if (!storageGet(key30)) {
+            if (!notifiedKeysInMemory.has(key30) && !storageGet(key30)) {
+                notifiedKeysInMemory.add(key30);
                 storageSet(key30, "1");
-                const remMins = Math.max(0, Math.ceil((limit30Secs - totalPresSecs) / 60));
+                const remMins = Math.max(0, Math.ceil((PAUSE_30_THRESHOLD_SECS - totalPresSecs) / 60));
                 showAppNotification("30-Min-Pause", remMins > 0 ? `In ${remMins} Min (${limit30Time}).` : `Grenze ${limit30Time} erreicht.`, "pause-30");
             }
         }
 
-        const limit45Secs = 35160;
-        if (totalPresSecs >= (limit45Secs - leadSecs) && totalPresSecs < (limit45Secs + 180)) {
+        if (totalGapSecs < 2700 && totalPresSecs >= (PAUSE_45_THRESHOLD_SECS - leadSecs) && totalPresSecs < (PAUSE_45_THRESHOLD_SECS + 180)) {
             const key45 = `notified_p45_${todayStr}`;
-            if (!storageGet(key45)) {
+            if (!notifiedKeysInMemory.has(key45) && !storageGet(key45)) {
+                notifiedKeysInMemory.add(key45);
                 storageSet(key45, "1");
-                const remMins = Math.max(0, Math.ceil((limit45Secs - totalPresSecs) / 60));
+                const remMins = Math.max(0, Math.ceil((PAUSE_45_THRESHOLD_SECS - totalPresSecs) / 60));
                 showAppNotification("45-Min-Pause", remMins > 0 ? `In ${remMins} Min (${limit45Time}).` : `Grenze ${limit45Time} erreicht.`, "pause-45");
             }
         }
@@ -2263,11 +2353,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const getTodaySmokeSecs = () => isSmoker ? todaySmokeCount * smokeMinutesPerBreak * 60 : 0;
 
-    function getDeductionDetails(totalPresSecs, smokeSecs) {
+    function getDeductionDetails(totalPresSecs, smokeSecs, totalGapSecs = 0) {
         let legalPauseSecs = 0;
-        if (totalPresSecs >= 35160) legalPauseSecs = 45 * 60;
-        else if (totalPresSecs >= 23460) legalPauseSecs = 30 * 60;
-        const totalDeductSecs = Math.max(legalPauseSecs, smokeSecs);
+        if (totalPresSecs >= PAUSE_45_THRESHOLD_SECS) legalPauseSecs = 45 * 60;
+        else if (totalPresSecs >= PAUSE_30_THRESHOLD_SECS) legalPauseSecs = 30 * 60;
+        const remainingLegalSecs = Math.max(0, legalPauseSecs - Math.max(0, totalGapSecs || 0));
+        const totalDeductSecs = Math.max(remainingLegalSecs, Math.max(0, smokeSecs || 0));
         return { netSecs: Math.max(0, totalPresSecs - totalDeductSecs), totalDeductSecs };
     }
 
@@ -2277,6 +2368,8 @@ document.addEventListener("DOMContentLoaded", () => {
         calculateWorkingTime();
         updateWelcomeWidgets();
     }
+
+    let lastClockLiveLabelState = null;
 
     function calculateWorkingTime() {
         const pS = getFirstFilledStart();
@@ -2291,8 +2384,11 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!labelDec || !labelOver || !decOutputEl || !pauseHintEl || !overOutputEl) return;
 
         if (!pS || !lastSess) {
-            labelDec.textContent = "Dezimal (h)";
-            labelOver.textContent = "+/-";
+            if (lastClockLiveLabelState !== false) {
+                labelDec.textContent = "Dezimal (h)";
+                labelOver.textContent = "+/-";
+                lastClockLiveLabelState = false;
+            }
             decOutputEl.textContent = "-";
             pauseHintEl.style.display = "none";
             overOutputEl.textContent = "-";
@@ -2301,8 +2397,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const hasInvalid = todaySessions.some(b => b.start && b.end && !isEndAfterStart(b.start, b.end));
         if (hasInvalid) {
-            labelDec.textContent = "Dezimal (h)";
-            labelOver.textContent = "+/-";
+            if (lastClockLiveLabelState !== false) {
+                labelDec.textContent = "Dezimal (h)";
+                labelOver.textContent = "+/-";
+                lastClockLiveLabelState = false;
+            }
             decOutputEl.textContent = "Ungültig";
             pauseHintEl.style.display = "none";
             overOutputEl.textContent = "-";
@@ -2312,12 +2411,15 @@ document.addEventListener("DOMContentLoaded", () => {
         const hasOpenLast = !!(lastSess.start && (!lastSess.end || !lastSess.end.h));
         const isLiveRunning = hasOpenLast && !todayFinalized;
 
-        if (isLiveRunning) {
-            labelDec.innerHTML = `<span class="live-dot"></span>Bisher (Netto)`;
-            labelOver.innerHTML = `<span class="live-dot"></span>Bis Soll (+/-)`;
-        } else {
-            labelDec.textContent = "Dezimal (h)";
-            labelOver.textContent = "+/-";
+        if (lastClockLiveLabelState !== isLiveRunning) {
+            if (isLiveRunning) {
+                labelDec.innerHTML = `<span class="live-dot"></span>Bisher (Netto)`;
+                labelOver.innerHTML = `<span class="live-dot"></span>Bis Soll (+/-)`;
+            } else {
+                labelDec.textContent = "Dezimal (h)";
+                labelOver.textContent = "+/-";
+            }
+            lastClockLiveLabelState = isLiveRunning;
         }
 
         const metrics = getSessionMetrics(isLiveRunning ? getNowSecsOfDay() : null);
@@ -2330,7 +2432,7 @@ document.addEventListener("DOMContentLoaded", () => {
             return;
         }
 
-        const { netSecs, totalDeductSecs } = getDeductionDetails(totalPresSecs, getTodaySmokeSecs());
+        const { netSecs, totalDeductSecs } = getDeductionDetails(totalPresSecs, getTodaySmokeSecs(), metrics.totalGapSecs);
         const overSecs = netSecs - ((sollHours * 3600) + (sollMinutes * 60));
 
         const sign = overSecs < 0 ? "-" : "+";
@@ -2361,18 +2463,25 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function getDayBreakdown(saved, liveEndSecs = null) {
         if (!saved) return { presSecs: 0, deductSecs: 0, netSecs: 0, isLive: false };
-        let totalPresSecs = 0, isLive = false;
+        let totalPresSecs = 0, totalGapSecs = 0, isLive = false;
         const allowLive = liveEndSecs !== null && !saved.dayFinalized;
 
         if (Array.isArray(saved.sessions) && saved.sessions.length > 0) {
             const hasOpenLast = !saved.sessions[saved.sessions.length - 1].end || saved.sessions[saved.sessions.length - 1].end.h === "";
             if (hasOpenLast && allowLive) {
                 isLive = true;
-                totalPresSecs = getSessionMetricsFromList(saved.sessions, liveEndSecs).totalPresSecs;
+                const m = getSessionMetricsFromList(saved.sessions, liveEndSecs);
+                totalPresSecs = m.totalPresSecs;
+                totalGapSecs = m.totalGapSecs;
             } else if (hasOpenLast && !allowLive) {
-                totalPresSecs = getSessionMetricsFromList(saved.sessions, null).totalPresSecs;
-            } else if (saved.customPresSecs && saved.customPresSecs > 0) totalPresSecs = saved.customPresSecs;
-            else totalPresSecs = getSessionMetricsFromList(saved.sessions, null).totalPresSecs;
+                const m = getSessionMetricsFromList(saved.sessions, null);
+                totalPresSecs = m.totalPresSecs;
+                totalGapSecs = m.totalGapSecs;
+            } else {
+                const m = getSessionMetricsFromList(saved.sessions, null);
+                totalPresSecs = (saved.customPresSecs && saved.customPresSecs > 0) ? saved.customPresSecs : m.totalPresSecs;
+                totalGapSecs = m.totalGapSecs;
+            }
         } else if (saved.customPresSecs && saved.customPresSecs > 0) totalPresSecs = saved.customPresSecs;
         else if (saved.startH !== '' && saved.startH !== undefined) {
             const sh = parseInt(saved.startH, 10), sm = parseInt(saved.startM, 10) || 0;
@@ -2390,7 +2499,8 @@ document.addEventListener("DOMContentLoaded", () => {
             } else return { presSecs: 0, deductSecs: 0, netSecs: 0, isLive: false };
         } else return { presSecs: 0, deductSecs: 0, netSecs: 0, isLive: false };
 
-        const { netSecs, totalDeductSecs } = getDeductionDetails(totalPresSecs, (saved.smokeTotalMins || 0) * 60);
+        const smokeSecs = isSmoker ? ((saved.smokeTotalMins || 0) * 60) : 0;
+        const { netSecs, totalDeductSecs } = getDeductionDetails(totalPresSecs, smokeSecs, totalGapSecs);
         return { presSecs: totalPresSecs, deductSecs: totalDeductSecs, netSecs, isLive };
     }
 
@@ -2398,38 +2508,61 @@ document.addEventListener("DOMContentLoaded", () => {
         const todayStr = getTodayStr();
         const nowSecs = getNowSecsOfDay();
         const sollSecsPerDay = (sollHours * 3600) + (sollMinutes * 60);
-        let deltaSecs = 0;
+        const cacheKey = `${todayStr}|${glzBaseDate}|${sollSecsPerDay}|${isSmoker}`;
 
-        let len = 0;
-        try { len = localStorage.length; } catch (e) { len = 0; }
+        if (!glzStaticCache || glzStaticCache.key !== cacheKey) {
+            let staticDeltaSecs = 0;
+            let len = 0;
+            try { len = localStorage.length; } catch (e) { len = 0; }
 
-        for (let i = 0; i < len; i++) {
-            let key = null;
-            try { key = localStorage.key(i); } catch (e) {}
-            if (!key || !key.startsWith("day_")) continue;
-            const dateStr = key.slice(4);
-            if (glzBaseDate && dateStr < glzBaseDate) continue;
-            const parts = dateStr.split("-").map(Number);
-            if (parts.length !== 3 || parts.some(isNaN)) continue;
+            for (let i = 0; i < len; i++) {
+                let key = null;
+                try { key = localStorage.key(i); } catch (e) {}
+                if (!key || !key.startsWith("day_")) continue;
+                const dateStr = key.slice(4);
+                if (dateStr === todayStr) continue;
+                if (glzBaseDate && dateStr < glzBaseDate) continue;
+                const parts = dateStr.split("-").map(Number);
+                if (parts.length !== 3 || parts.some(isNaN)) continue;
 
-            const dt = new Date(parts[0], parts[1] - 1, parts[2]);
-            const dow = dt.getDay();
-            const isWeekend = (dow === 0 || dow === 6);
-            const saved = getDayData(dateStr);
-            if (!saved) continue;
+                const dt = new Date(parts[0], parts[1] - 1, parts[2]);
+                const dow = dt.getDay();
+                const isWeekend = (dow === 0 || dow === 6);
+                const saved = getDayData(dateStr);
+                if (!saved) continue;
 
-            const daySoll = isWeekend ? 0 : sollSecsPerDay;
-            let dayCredited = 0;
+                const daySoll = isWeekend ? 0 : sollSecsPerDay;
+                let dayCredited = 0;
 
-            if (saved.status === "work") {
-                const bd = getDayBreakdown(saved, dateStr === todayStr ? nowSecs : null);
-                dayCredited = bd.netSecs;
-                if (dayCredited === 0 && bd.presSecs === 0 && dateStr > todayStr) continue;
-            } else if (saved.status === "vacation" || saved.status === "sick" || saved.status === "holiday") {
-                dayCredited = daySoll;
-            } else if (saved.status === "free") dayCredited = 0;
+                if (saved.status === "work") {
+                    const bd = getDayBreakdown(saved, null);
+                    dayCredited = bd.netSecs;
+                    if (dayCredited === 0 && bd.presSecs === 0 && dateStr > todayStr) continue;
+                } else if (saved.status === "vacation" || saved.status === "sick" || saved.status === "holiday") {
+                    dayCredited = daySoll;
+                } else if (saved.status === "free") dayCredited = 0;
 
-            deltaSecs += (dayCredited - daySoll);
+                staticDeltaSecs += (dayCredited - daySoll);
+            }
+            glzStaticCache = { key: cacheKey, staticDeltaSecs };
+        }
+
+        let deltaSecs = glzStaticCache.staticDeltaSecs;
+        if (!glzBaseDate || todayStr >= glzBaseDate) {
+            const todaySaved = getDayData(todayStr);
+            if (todaySaved) {
+                const parts = todayStr.split("-").map(Number);
+                const dt = new Date(parts[0], parts[1] - 1, parts[2]);
+                const dow = dt.getDay();
+                const daySoll = (dow === 0 || dow === 6) ? 0 : sollSecsPerDay;
+                let dayCredited = 0;
+                if (todaySaved.status === "work") {
+                    dayCredited = getDayBreakdown(todaySaved, nowSecs).netSecs;
+                } else if (todaySaved.status === "vacation" || todaySaved.status === "sick" || todaySaved.status === "holiday") {
+                    dayCredited = daySoll;
+                }
+                deltaSecs += (dayCredited - daySoll);
+            }
         }
 
         return glzBaseHours + (deltaSecs / 3600);
@@ -2700,7 +2833,10 @@ document.addEventListener("DOMContentLoaded", () => {
             triggerSubtleFeedback(editorValidationHint, "medium");
             return;
         }
-        const validSessions = (editingDraft.sessions || []).filter(b => b.start && b.start.h !== "");
+        const isWorkStatus = editingDraft.status === "work";
+        const validSessions = isWorkStatus
+            ? (editingDraft.sessions || []).filter(b => b.start && b.start.h !== "")
+            : [];
         editingDraft.sessions = validSessions;
 
         if (validSessions.length > 0) {
@@ -2716,12 +2852,15 @@ document.addEventListener("DOMContentLoaded", () => {
             editingDraft.endH = ""; editingDraft.endM = "";
             editingDraft.customPresSecs = null;
         }
-        editingDraft.smokeTotalMins = (editingDraft.smokeCount || 0) * smokeMinutesPerBreak;
+        editingDraft.smokeTotalMins = isWorkStatus ? ((editingDraft.smokeCount || 0) * smokeMinutesPerBreak) : 0;
+        if (!isWorkStatus) editingDraft.smokeCount = 0;
 
         const parts = editingDateStr.split("-").map(Number);
         const dow = new Date(parts[0], parts[1] - 1, parts[2]).getDay();
-        if ((dow === 0 || dow === 6) && !hasWeekendBooking(editingDraft)) storageRemove("day_" + editingDateStr);
-        else saveDayData(editingDateStr, editingDraft);
+        if ((dow === 0 || dow === 6) && !hasWeekendBooking(editingDraft)) {
+            storageRemove("day_" + editingDateStr);
+            invalidateGlzCache();
+        } else saveDayData(editingDateStr, editingDraft);
 
         if (editingDateStr === getTodayStr()) {
             todaySessions = JSON.parse(JSON.stringify(validSessions));
@@ -2731,6 +2870,8 @@ document.addEventListener("DOMContentLoaded", () => {
             renderClockBlocks();
             if (todaySessions.length > 0) storageSet("savedTodaySessions", JSON.stringify({ date: editingDateStr, sessions: todaySessions }));
             else storageRemove("savedTodaySessions");
+            welcomeActionMode = getLogicalNextMode();
+            syncActionButtonVisuals();
             calculateAllTimes();
         }
         closeDayEditor();
@@ -2738,6 +2879,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     let weekStaticCreditedSecs = 0, weekTotalSollSecs = 0, weekHasLiveToday = false;
+    let lastWeekLiveLabelState = null;
 
     function renderWeekSummaryLive() {
         const todayStr = getTodayStr(), nowSecs = getNowSecsOfDay();
@@ -2769,14 +2911,20 @@ document.addEventListener("DOMContentLoaded", () => {
         const outTotal = document.getElementById("output-week-total");
 
         if (lblWorked && lblTotal && outWorked && outTotal) {
+            if (lastWeekLiveLabelState !== isLiveNow) {
+                if (isLiveNow) {
+                    lblWorked.innerHTML = `<span class="live-dot"></span>Geleistet (Live)`;
+                    lblTotal.innerHTML = `<span class="live-dot"></span>Wochen-Saldo`;
+                } else {
+                    lblWorked.textContent = "Geleistet (Ist)";
+                    lblTotal.textContent = "Wochen-Saldo";
+                }
+                lastWeekLiveLabelState = isLiveNow;
+            }
             if (isLiveNow) {
-                lblWorked.innerHTML = `<span class="live-dot"></span>Geleistet (Live)`;
-                lblTotal.innerHTML = `<span class="live-dot"></span>Wochen-Saldo`;
                 outWorked.textContent = fmtHMS(totalCreditedSecs);
                 outTotal.textContent = `${sign}${fmtHMS(absDiffSecs)}`;
             } else {
-                lblWorked.textContent = "Geleistet (Ist)";
-                lblTotal.textContent = "Wochen-Saldo";
                 outWorked.textContent = fmtHM(totalCreditedSecs);
                 outTotal.textContent = `${sign}${fmtHM(absDiffSecs)}`;
             }
@@ -2809,9 +2957,9 @@ document.addEventListener("DOMContentLoaded", () => {
         refDate.setDate(refDate.getDate() + (weekOffset * 7));
         if (weekDatePicker) weekDatePicker.value = `${refDate.getFullYear()}-${format2(refDate.getMonth() + 1)}-${format2(refDate.getDate())}`;
 
-        const kwNum = getCalendarWeek(refDate);
+        const kwInfo = getCalendarWeekInfo(refDate);
         const kwMainEl = document.getElementById("week-kw-main");
-        if (kwMainEl) kwMainEl.textContent = `KW ${kwNum} · ${refDate.getFullYear()}`;
+        if (kwMainEl) kwMainEl.textContent = `KW ${kwInfo.week} · ${kwInfo.year}`;
 
         const monday = getMonday(refDate);
         const sollSecsPerDay = (sollHours * 3600) + (sollMinutes * 60);
@@ -2836,42 +2984,47 @@ document.addEventListener("DOMContentLoaded", () => {
                 ? { ...baseSaved }
                 : { status: defaultStatus, startH: '', startM: '', endH: '', endM: '' };
             if (holidayName && !rawSaved) saved.status = 'holiday';
+            const safeStatus = VALID_DAY_STATUSES.has(saved.status) ? saved.status : 'work';
+            saved.status = safeStatus;
 
             if (isSunday && !hasWeekendBooking(saved)) continue;
 
             const row = document.createElement("div");
             row.className = "week-row" + (dateStr === todayStr ? " is-today" : "");
+            row.setAttribute("role", "button");
+            row.setAttribute("tabindex", "0");
 
             const hasStart = saved.startH !== '' && saved.startH !== undefined;
             const hasEnd = saved.endH !== '' && saved.endH !== undefined;
-            const smokeSub = (saved.smokeCount && saved.smokeCount > 0) ? ` · 🚬${saved.smokeCount}` : '';
+            const smokeSub = (saved.smokeCount && saved.smokeCount > 0) ? ` · 🚬${Number(saved.smokeCount) || 0}` : '';
             const splitSub = (saved.sessions && saved.sessions.length > 1) ? ` · ⏸️${saved.sessions.length}` : '';
             const finalSub = saved.dayFinalized ? ` · ✓` : '';
 
             let middleHtml = "";
-            if (saved.status === 'work') {
+            if (safeStatus === 'work') {
                 if (hasStart || hasEnd) {
                     const sFmt = hasStart ? `${format2(Number(saved.startH))}:${format2(Number(saved.startM || 0))}` : '--:--';
-                    const eFmt = hasEnd ? `${format2(Number(saved.endH))}:${format2(Number(saved.endM || 0))}` : (saved.dayFinalized ? 'schluss' : 'läuft...');
+                    const openLabel = saved.dayFinalized ? 'schluss' : (dateStr === todayStr ? 'läuft...' : 'offen');
+                    const eFmt = hasEnd ? `${format2(Number(saved.endH))}:${format2(Number(saved.endM || 0))}` : openLabel;
                     middleHtml = `<div class="day-time-display">${sFmt} – ${eFmt}</div>`;
                 } else middleHtml = `<div class="day-time-display empty">--:-- – --:--</div>`;
-            } else if (saved.status === 'holiday') {
-                middleHtml = `<div class="day-status-note">🎉 ${holidayName || 'Feiertag'}</div>`;
-            } else if (saved.status === 'vacation' || saved.status === 'sick') {
+            } else if (safeStatus === 'holiday') {
+                middleHtml = `<div class="day-status-note">🎉 ${escapeHtml(holidayName || 'Feiertag')}</div>`;
+            } else if (safeStatus === 'vacation' || safeStatus === 'sick') {
                 middleHtml = `<div class="day-status-note">Soll gutgeschrieben</div>`;
             } else middleHtml = `<div class="day-status-note">${(isSaturday || isSunday) ? 'Wochenende (frei)' : 'Gleitzeitabbau'}</div>`;
 
-            row.innerHTML = `<div class="day-label"><strong>${dayShort[i]}</strong><span>${dateShort}${smokeSub}${splitSub}${finalSub}</span></div>${middleHtml}<div class="status-badge-pill" data-status="${saved.status}">${statusLabels[saved.status] || 'Arbeit'}</div>`;
+            row.innerHTML = `<div class="day-label"><strong>${dayShort[i]}</strong><span>${dateShort}${smokeSub}${splitSub}${finalSub}</span></div>${middleHtml}<div class="status-badge-pill" data-status="${safeStatus}">${escapeHtml(statusLabels[safeStatus] || 'Arbeit')}</div>`;
             const editorDefaultStatus = holidayName ? 'holiday' : (isSaturday ? 'work' : defaultStatus);
             row.setAttribute("data-date-str", dateStr);
             row.setAttribute("data-title-text", `${dayFullNames[i]}, ${dateShort}${currDate.getFullYear()}`);
             row.setAttribute("data-default-status", editorDefaultStatus);
             container.appendChild(row);
 
-            if (saved.status === 'work') {
+            if (safeStatus === 'work') {
                 if (dateStr === todayStr && !saved.dayFinalized) weekHasLiveToday = true;
                 else weekStaticCreditedSecs += getDayBreakdown(saved, null).netSecs;
-            } else if (saved.status === 'vacation' || saved.status === 'sick' || saved.status === 'holiday') {
+            } else if (!isSaturday && !isSunday && (safeStatus === 'vacation' || safeStatus === 'sick' || safeStatus === 'holiday')) {
                 weekStaticCreditedSecs += sollSecsPerDay;
             }
         }
@@ -2899,6 +3052,23 @@ document.addEventListener("DOMContentLoaded", () => {
        VIER-WEGE-WISCHSTEUERUNG
        ========================================================= */
     const pdfExportModal = document.getElementById("pdf-export-modal");
+
+    // Backdrop-Click & Escape-Taste zum Schließen aller Modals
+    [dayEditorModal, pdfExportModal, backfillModal].forEach((modalEl) => {
+        if (!modalEl) return;
+        modalEl.addEventListener("click", (e) => {
+            if (e.target === modalEl) {
+                closeCustomKeypad();
+                modalEl.classList.remove("active");
+            }
+        });
+    });
+    document.addEventListener("keydown", (e) => {
+        if (e.key !== "Escape") return;
+        closeCustomKeypad();
+        [dayEditorModal, pdfExportModal, backfillModal].forEach((m) => m && m.classList.remove("active"));
+    });
+
     let touchStartX = 0, touchStartY = 0, touchBlocked = false, stageScrollAtStart = 0;
 
     document.addEventListener("touchstart", (e) => {
@@ -2906,18 +3076,24 @@ document.addEventListener("DOMContentLoaded", () => {
             || (pdfExportModal && pdfExportModal.classList.contains("active"))
             || (backfillModal && backfillModal.classList.contains("active"));
 
+        const startX = e.touches.length === 1 ? e.touches[0].clientX : 0;
+        const nearIosEdge = startX < 24 || startX > (window.innerWidth - 24);
+
         if (anyModalOpen
             || isOrbGestureProtected()
             || e.touches.length !== 1
-            || e.target.closest("#btn-welcome-action, canvas, input, select, textarea, #custom-keypad-sheet, #kw-merged-swipebar")) {
+            || nearIosEdge
+            || e.target.closest("#btn-welcome-action, canvas, input, select, textarea, #custom-keypad-sheet, #kw-merged-swipebar, .scribble-svg-grid")) {
             touchBlocked = true;
             return;
         }
         touchBlocked = false;
-        touchStartX = e.touches[0].clientX;
+        touchStartX = startX;
         touchStartY = e.touches[0].clientY;
         stageScrollAtStart = viewsStage ? viewsStage.scrollTop : 0;
     }, { passive: true });
+
+    document.addEventListener("touchcancel", () => { touchBlocked = true; }, { passive: true });
 
     document.addEventListener("touchend", (e) => {
         if (touchBlocked || isOrbGestureProtected() || e.changedTouches.length !== 1) return;
@@ -2958,8 +3134,19 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }, { passive: true });
 
-    /* INITIALISIERUNG HEUTIGER SITZUNG */
+    /* INITIALISIERUNG HEUTIGER SITZUNG & AUFRÄUMEN */
     let activeAppDateStr = getTodayStr();
+    try {
+        const toClean = [];
+        for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            if (k && (k.startsWith("notified_p30_") || k.startsWith("notified_p45_")) && !k.endsWith(activeAppDateStr)) {
+                toClean.push(k);
+            }
+        }
+        toClean.forEach((k) => storageRemove(k));
+    } catch (e) {}
+
     try {
         const todayStr = activeAppDateStr;
         const savedSessionsRaw = storageGet("savedTodaySessions");
@@ -2969,10 +3156,26 @@ document.addEventListener("DOMContentLoaded", () => {
                 todaySessions = parsed.sessions;
             } else storageRemove("savedTodaySessions");
         }
+        if (todaySessions.length === 0) {
+            const todayRec = getDayData(todayStr);
+            if (todayRec && todayRec.status === "work") {
+                if (Array.isArray(todayRec.sessions) && todayRec.sessions.length > 0) {
+                    todaySessions = todayRec.sessions;
+                } else if (todayRec.startH !== "" && todayRec.startH !== undefined) {
+                    todaySessions = [{
+                        start: { h: format2(todayRec.startH), m: format2(todayRec.startM || 0), s: "00" },
+                        end: (todayRec.endH !== "" && todayRec.endH !== undefined)
+                            ? { h: format2(todayRec.endH), m: format2(todayRec.endM || 0), s: "00" }
+                            : null
+                    }];
+                }
+            }
+        }
     } catch (e) { storageRemove("savedTodaySessions"); }
 
     renderClockBlocks();
     calculateAllTimes();
+    renderAppBgScribbles();
 
     welcomeActionMode = getLogicalNextMode();
     syncActionButtonVisuals();
@@ -2993,6 +3196,7 @@ document.addEventListener("DOMContentLoaded", () => {
     /* LIVE-UHR & TIMER */
     function handleDateRollover(newDateStr) {
         activeAppDateStr = newDateStr;
+        invalidateGlzCache();
         const newDayData = getDayData(newDateStr);
         todaySessions = (newDayData && Array.isArray(newDayData.sessions)) ? newDayData.sessions : [];
         todaySmokeCount = (newDayData && typeof newDayData.smokeCount === "number") ? newDayData.smokeCount : 0;
@@ -3015,6 +3219,7 @@ document.addEventListener("DOMContentLoaded", () => {
         welcomeActionMode = getLogicalNextMode();
         syncActionButtonVisuals();
         calculateAllTimes();
+        renderAppBgScribbles();
         if (welcomeOverlay && welcomeOverlay.classList.contains("active")) {
             renderWelcomeScatter();
             updateWelcomeGreetingText();
@@ -3023,6 +3228,7 @@ document.addEventListener("DOMContentLoaded", () => {
         else updateAmpelPill();
     }
 
+    let lastRenderedDayText = "";
     function tickLiveEngine() {
         const currentTodayStr = getTodayStr();
         if (currentTodayStr !== activeAppDateStr) {
@@ -3034,10 +3240,15 @@ document.addEventListener("DOMContentLoaded", () => {
         const timeStr = `${hh}:${format2(now.getMinutes())}:${format2(now.getSeconds())}`;
         if (liveTimeEl) liveTimeEl.textContent = timeStr;
         if (welcomeBigClockEl) welcomeBigClockEl.textContent = timeStr;
-        if (bgHourWatermark) bgHourWatermark.textContent = hh;
+        if (bgHourWatermark && bgHourWatermark.textContent !== hh) bgHourWatermark.textContent = hh;
 
-        if (liveDayEl) liveDayEl.textContent = `${weekdaysFull[now.getDay()]}, ${format2(now.getDate())}.${format2(now.getMonth() + 1)}.${now.getFullYear()}`;
-        if (welcomeOverlay && welcomeOverlay.classList.contains("active")) updateWelcomeGreetingText();
+        const dayStr = `${weekdaysFull[now.getDay()]}, ${format2(now.getDate())}.${format2(now.getMonth() + 1)}.${now.getFullYear()}`;
+        if (liveDayEl && dayStr !== lastRenderedDayText) {
+            liveDayEl.textContent = dayStr;
+            lastRenderedDayText = dayStr;
+        }
+        const welcomeActive = !!(welcomeOverlay && welcomeOverlay.classList.contains("active"));
+        if (welcomeActive) updateWelcomeGreetingText();
 
         const pS = getFirstFilledStart();
         const lastSess = getLastFilledSession();
@@ -3045,16 +3256,18 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (pS && isOpen && !todayFinalized) {
             checkPauseNotifications();
-            updateWelcomeWidgets();
+            if (welcomeActive) updateWelcomeWidgets();
             if (viewClock && viewClock.classList.contains("active")) {
                 calculateWorkingTime();
             }
-        } else updateWelcomeWidgets();
+        } else if (welcomeActive) {
+            updateWelcomeWidgets();
+        }
 
         if (viewWeek && viewWeek.classList.contains("active") && weekHasLiveToday) renderWeekSummaryLive();
     }
 
-    let liveTimerId = setInterval(tickLiveEngine, 1000);
+    let liveTimerId = document.hidden ? null : setInterval(tickLiveEngine, 1000);
     document.addEventListener("visibilitychange", () => {
         clearInterval(liveTimerId);
         liveTimerId = null;
