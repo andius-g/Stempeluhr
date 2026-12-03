@@ -98,7 +98,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const applyKeyboardModeToInputs = () => keypad.applyModeToInputs();
 
     const versionLabelEl = document.getElementById("app-version-label");
-    if (versionLabelEl) versionLabelEl.textContent = `Version ${typeof APP_VERSION !== "undefined" ? APP_VERSION : "2.1.2"}`;
+    if (versionLabelEl) versionLabelEl.textContent = `Version ${typeof APP_VERSION !== "undefined" ? APP_VERSION : "2.1.3"}`;
 
     const liveTimeEl = document.getElementById("live-clock-time");
     const liveDayEl = document.getElementById("live-clock-day");
@@ -346,7 +346,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     let appLightness = parseInt(storageGet("appLightness"), 10);
     if (isNaN(appLightness)) appLightness = 44;
-    appLightness = Math.min(52, Math.max(28, appLightness));
+    appLightness = Math.min(66, Math.max(28, appLightness));
 
     let sollHours = parseInt(storageGet("sollHours"), 10);
     if (isNaN(sollHours)) sollHours = 8;
@@ -807,6 +807,41 @@ document.addEventListener("DOMContentLoaded", () => {
         welcomeSollWidget.style.display = "flex";
     }
 
+    let pauseWatcherPeek45 = false;
+    let pausePeekHoldTimer = null;
+
+    if (welcomePauseWidget) {
+        const stopPausePeek = () => {
+            clearTimeout(pausePeekHoldTimer);
+            pausePeekHoldTimer = null;
+            if (pauseWatcherPeek45) {
+                pauseWatcherPeek45 = false;
+                welcomePauseWidget.classList.remove("is-peeking-45");
+                updateWelcomePauseWidget();
+            }
+        };
+        welcomePauseWidget.addEventListener("pointerdown", (e) => {
+            if (e.button !== undefined && e.button !== 0) return;
+            clearTimeout(pausePeekHoldTimer);
+            pausePeekHoldTimer = setTimeout(() => {
+                pauseWatcherPeek45 = true;
+                welcomePauseWidget.classList.add("is-peeking-45");
+                safeVibrate(8);
+                updateWelcomePauseWidget();
+            }, 200);
+        });
+        welcomePauseWidget.addEventListener("contextmenu", (e) => e.preventDefault());
+        window.addEventListener("pointerup", stopPausePeek);
+        window.addEventListener("pointercancel", stopPausePeek);
+        window.addEventListener("blur", stopPausePeek);
+    }
+
+    document.addEventListener("contextmenu", (e) => {
+        if (e.target && e.target.closest("#welcome-favicon-hero, #welcome-splash-favicon, .icon-variant-card")) {
+            e.preventDefault();
+        }
+    });
+
     function updateWelcomePauseWidget() {
         if (!welcomePauseWidget) return;
         if (!pauseWatcherEnabled || !welcomeOverlay.classList.contains("active")) {
@@ -857,7 +892,7 @@ document.addEventListener("DOMContentLoaded", () => {
             return;
         }
 
-        if (presVal <= limit30TargetSecs && totalGapSecs < 1800) {
+        if (presVal <= limit30TargetSecs && totalGapSecs < 1800 && !pauseWatcherPeek45) {
             const remainingSecs = limit30TargetSecs - presVal;
             welcomePauseWidget.classList.remove("is-warner-45");
             wpwBadge.textContent = "30-Min-Grenze";
@@ -867,7 +902,7 @@ document.addEventListener("DOMContentLoaded", () => {
         } else if (presVal <= limit45TargetSecs) {
             const remainingSecs = limit45TargetSecs - presVal;
             welcomePauseWidget.classList.add("is-warner-45");
-            wpwBadge.textContent = "45er-Warner";
+            wpwBadge.textContent = pauseWatcherPeek45 ? "45er-Vorschau" : "45er-Warner";
             wpwLimitTime.textContent = `bis ${addClock(limit45TargetSecs)}`;
             wpwCountdown.textContent = formatSecsToHhMmSs(remainingSecs);
             welcomePauseWidget.style.display = "flex";
@@ -1737,7 +1772,7 @@ document.addEventListener("DOMContentLoaded", () => {
     let wheelCacheDpr = null;
 
     function ensureWheelCache(dpr) {
-        const wheelL = Math.min(72, appLightness + 12);
+        const wheelL = Math.min(78, appLightness + 12);
         if (wheelCacheCanvas && wheelCacheLightness === wheelL && wheelCacheDpr === dpr) return;
         if (!wheelCacheCanvas) wheelCacheCanvas = document.createElement("canvas");
         wheelCacheCanvas.width = Math.round(wheelCssSize * dpr);
@@ -1751,7 +1786,7 @@ document.addEventListener("DOMContentLoaded", () => {
             cctx.moveTo(radius, radius);
             cctx.arc(radius, radius, radius, (angle - 0.5) * Math.PI / 180, (angle + 1.5) * Math.PI / 180);
             cctx.closePath();
-            cctx.fillStyle = `oklch(${wheelL}% 0.18 ${angle})`;
+            cctx.fillStyle = `oklch(${wheelL}% 0.24 ${angle})`;
             cctx.fill();
         }
         wheelCacheLightness = wheelL;
@@ -1774,7 +1809,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (lightnessSlider) {
         lightnessSlider.addEventListener("input", () => {
-            appLightness = Math.min(48, Math.max(28, parseInt(lightnessSlider.value, 10)));
+            appLightness = Math.min(66, Math.max(28, parseInt(lightnessSlider.value, 10)));
             if (lightnessVal) lightnessVal.textContent = appLightness;
             applyThemeColors(appHue, appLightness);
             drawColorWheel();
@@ -3083,7 +3118,7 @@ document.addEventListener("DOMContentLoaded", () => {
             || isOrbGestureProtected()
             || e.touches.length !== 1
             || nearIosEdge
-            || e.target.closest("#btn-welcome-action, canvas, input, select, textarea, #custom-keypad-sheet, #kw-merged-swipebar, .scribble-svg-grid")) {
+            || e.target.closest("#btn-welcome-action, #welcome-pause-widget, canvas, input, select, textarea, #custom-keypad-sheet, #kw-merged-swipebar, .scribble-svg-grid")) {
             touchBlocked = true;
             return;
         }

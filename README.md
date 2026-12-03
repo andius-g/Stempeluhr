@@ -1,4 +1,4 @@
-# ⏱️ Stempeluhr & Wochenübersicht (v2.1.2)
+# ⏱️ Stempeluhr & Wochenübersicht (v2.1.3)
 
 Offline-fähige **Progressive Web App (PWA)** zur Erfassung von Arbeitszeiten, Pausen, Gleitzeitsaldo und Monatsnachweisen – optimiert für Smartphone-Touch und statisches Hosting (z. B. GitHub Pages).
 
