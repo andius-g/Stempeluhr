@@ -98,7 +98,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const applyKeyboardModeToInputs = () => keypad.applyModeToInputs();
 
     const versionLabelEl = document.getElementById("app-version-label");
-    if (versionLabelEl) versionLabelEl.textContent = `Version ${typeof APP_VERSION !== "undefined" ? APP_VERSION : "2.1.5"}`;
+    if (versionLabelEl) versionLabelEl.textContent = `Version ${typeof APP_VERSION !== "undefined" ? APP_VERSION : "2.1.6"}`;
 
     const liveTimeEl = document.getElementById("live-clock-time");
     const liveDayEl = document.getElementById("live-clock-day");
@@ -992,134 +992,45 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
-    const feierabendCurtain = document.getElementById("feierabend-curtain");
-    const curtainScribblesEl = document.getElementById("curtain-scribbles");
-    const curtainGreetingEl = document.getElementById("curtain-greeting");
-    const curtainTimeSubEl = document.getElementById("curtain-time-sub");
-    const btnCurtainWake = document.getElementById("btn-curtain-wake");
-    let curtainAnimTimer = null;
-    let curtainImpactTimer = null;
+    const welcomeFaviconHero = document.getElementById("welcome-favicon-hero");
+    const welcomeFarewellSaldo = document.getElementById("welcome-farewell-saldo");
+    const welcomeWakeHint = document.getElementById("welcome-wake-hint");
 
-    function renderCurtainScribbles() {
-        if (!curtainScribblesEl) return;
-        curtainScribblesEl.innerHTML = "";
-        if (selectedScribbles.length === 0) return;
+    function enterFarewellSleep() {
+        if (!welcomeOverlay) return;
+        const metrics = getSessionMetrics(null);
+        const { netSecs } = getDeductionDetails(metrics.totalPresSecs, getTodaySmokeSecs(), metrics.totalGapSecs);
+        const sollSecsPerDay = (sollHours * 3600) + (sollMinutes * 60);
+        const overSecs = netSecs - sollSecsPerDay;
+        const sign = overSecs < 0 ? "-" : "+";
+        const absSecs = Math.abs(overSecs);
+        const saldoText = `${sign}${format2(Math.floor(absSecs / 3600))}:${format2(Math.floor((absSecs % 3600) / 60))} h`;
 
-        const activeIcons = selectedScribbles
-            .map(id => SCRIBBLE_ICONS.find(ic => ic.id === id))
-            .filter(Boolean);
-        if (activeIcons.length === 0) return;
-
-        const seed = parseInt(getTodayStr().replace(/-/g, ""), 10) + selectedScribbles.join("").length * 251 + 9103;
-        const rng = createSeededRng(seed);
-        const sizeNorm = scribbleSizePct / 100;
-        const scaleFactor = 0.58 + Math.pow(sizeNorm, 1.15) * 1.78;
-        const basePx = Math.round(52 * scaleFactor);
-        const targetCount = Math.max(8, Math.round(22 - sizeNorm * 10));
-
-        const placed = [];
-        let attempts = 0;
-        while (placed.length < targetCount && attempts < 450) {
-            attempts++;
-            const x = 6 + rng() * 88;
-            const y = 6 + rng() * 88;
-            if (x > 30 && x < 70 && y > 38 && y < 68) continue;
-            let tooClose = false;
-            for (const pt of placed) {
-                if (Math.hypot((pt.x - x) * 0.65, pt.y - y) < 11) { tooClose = true; break; }
-            }
-            if (tooClose) continue;
-            placed.push({ x, y });
+        if (welcomeFarewellSaldo) {
+            welcomeFarewellSaldo.textContent = saldoText;
+            welcomeFarewellSaldo.setAttribute("aria-hidden", "false");
         }
-
-        placed.forEach((pt, idx) => {
-            const iconObj = activeIcons[idx % activeIcons.length];
-            const rotDeg = Math.round((rng() - 0.5) * 70);
-            const finalPx = Math.round(basePx * (0.6 + rng() * 0.75));
-            const svgScale = Math.max(0.5, finalPx / 36);
-            const strokeW = (2.05 / Math.pow(svgScale, 0.55)).toFixed(2);
-            const dur = (6.5 + rng() * 4.5).toFixed(1);
-            const delay = (rng() * 5.0).toFixed(2);
-            const peakAlpha = (0.24 + rng() * 0.20).toFixed(2);
-
-            const node = document.createElement("div");
-            node.className = "curtain-scribble-node";
-            node.style.left = `${pt.x.toFixed(1)}%`;
-            node.style.top = `${pt.y.toFixed(1)}%`;
-            node.style.setProperty("--base-rot", `${rotDeg}deg`);
-            node.style.setProperty("--icon-size", `${finalPx}px`);
-            node.style.setProperty("--scribble-stroke", strokeW);
-            node.style.setProperty("--breath-dur", `${dur}s`);
-            node.style.setProperty("--breath-delay", `${delay}s`);
-            node.style.setProperty("--peak-alpha", peakAlpha);
-            node.innerHTML = makeScribbleSvg(iconObj);
-            curtainScribblesEl.appendChild(node);
-        });
+        if (welcomeWakeHint) welcomeWakeHint.setAttribute("aria-hidden", "false");
+        stopAmbientPixelAnimations();
+        welcomeOverlay.classList.add("is-farewell-sleep");
+        safeVibrate(10);
     }
 
-    function openFeierabendCurtain(animate = true) {
-        if (!feierabendCurtain) return;
-        clearTimeout(curtainAnimTimer);
-        clearTimeout(curtainImpactTimer);
-
-        const heroEl = document.getElementById("welcome-favicon-hero");
-        const startY = Math.max(70, heroEl ? Math.round(heroEl.getBoundingClientRect().top + heroEl.getBoundingClientRect().height / 2) : 130);
-        const actionRect = btnWelcomeAction ? btnWelcomeAction.getBoundingClientRect() : null;
-        const restY = (actionRect && actionRect.height > 0)
-            ? Math.round(actionRect.top + actionRect.height / 2)
-            : Math.round(window.innerHeight * 0.54);
-        const floorY = Math.max(restY + 80, Math.round(window.innerHeight - 48));
-
-        feierabendCurtain.style.setProperty("--yoyo-start-y", `${startY}px`);
-        feierabendCurtain.style.setProperty("--yoyo-rest-y", `${restY}px`);
-        feierabendCurtain.style.setProperty("--yoyo-floor-y", `${floorY}px`);
-        feierabendCurtain.style.setProperty("--yoyo-start-scale", (startY / floorY).toFixed(4));
-        feierabendCurtain.style.setProperty("--yoyo-rest-scale", (restY / floorY).toFixed(4));
-
-        if (curtainGreetingEl) {
-            const phrase = resolveCurrentPhraseText("farewell", false) || "Schönen Feierabend!";
-            curtainGreetingEl.textContent = phrase;
-        }
-        if (curtainTimeSubEl) {
-            const pE = getLastFilledEnd();
-            curtainTimeSubEl.textContent = pE ? `Feierabend um ${pE.h}:${pE.m} Uhr` : "Arbeitstag beendet";
-        }
-
-        renderCurtainScribbles();
-
-        feierabendCurtain.classList.remove("is-opening", "is-closing", "is-closed");
-        feierabendCurtain.classList.add("is-active");
-        feierabendCurtain.setAttribute("aria-hidden", "false");
-
-        if (animate) {
-            feierabendCurtain.classList.add("is-closing");
-            curtainImpactTimer = setTimeout(() => safeVibrate([10, 35, 8]), 1520);
-            curtainAnimTimer = setTimeout(() => {
-                feierabendCurtain.classList.remove("is-closing");
-                feierabendCurtain.classList.add("is-closed");
-            }, 2620);
-        } else {
-            feierabendCurtain.classList.add("is-closed");
-        }
-    }
-
-    function wakeFromFeierabendCurtain() {
-        if (!feierabendCurtain || !feierabendCurtain.classList.contains("is-active")) return;
-        clearTimeout(curtainAnimTimer);
-        clearTimeout(curtainImpactTimer);
+    function wakeFromFarewellSleep() {
+        if (!welcomeOverlay || !welcomeOverlay.classList.contains("is-farewell-sleep")) return;
         safeVibrate(8);
-        feierabendCurtain.classList.remove("is-closing", "is-closed");
-        feierabendCurtain.classList.add("is-opening");
-        curtainAnimTimer = setTimeout(() => {
-            feierabendCurtain.classList.remove("is-active", "is-opening");
-            feierabendCurtain.setAttribute("aria-hidden", "true");
-        }, 660);
+        welcomeOverlay.classList.remove("is-farewell-sleep");
+        if (welcomeFarewellSaldo) welcomeFarewellSaldo.setAttribute("aria-hidden", "true");
+        if (welcomeWakeHint) welcomeWakeHint.setAttribute("aria-hidden", "true");
+        if (welcomeOverlay.classList.contains("active")) startAmbientPixelAnimations();
     }
 
-    if (btnCurtainWake) {
-        btnCurtainWake.addEventListener("click", (e) => {
-            e.stopPropagation();
-            wakeFromFeierabendCurtain();
+    if (welcomeFaviconHero) {
+        welcomeFaviconHero.addEventListener("click", (e) => {
+            if (welcomeOverlay && welcomeOverlay.classList.contains("is-farewell-sleep")) {
+                e.stopPropagation();
+                wakeFromFarewellSleep();
+            }
         });
     }
 
@@ -1130,7 +1041,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (decision === "finalize") {
             todayFinalized = true;
             triggerStampGoNow();
-            openFeierabendCurtain(true);
+            enterFarewellSleep();
         }
     }
 
@@ -3242,7 +3153,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const anyModalOpen = (dayEditorModal && dayEditorModal.classList.contains("active"))
             || (pdfExportModal && pdfExportModal.classList.contains("active"))
             || (backfillModal && backfillModal.classList.contains("active"))
-            || (feierabendCurtain && feierabendCurtain.classList.contains("is-active"));
+            || (welcomeOverlay && welcomeOverlay.classList.contains("is-farewell-sleep"));
 
         const startX = e.touches.length === 1 ? e.touches[0].clientX : 0;
         const nearIosEdge = startX < 24 || startX > (window.innerWidth - 24);
