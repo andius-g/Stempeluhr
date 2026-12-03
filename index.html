@@ -1,23 +1,23 @@
 <!DOCTYPE html>
 <!-- =========================================================
-     STEMPELUHR & WOCHENÜBERSICHT — VERSION 2.1.3
+     STEMPELUHR & WOCHENÜBERSICHT — VERSION 2.1.4
      ========================================================= -->
 <html lang="de">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" id="meta-theme-color" content="#f4ecf3">
-    <title>Stempeluhr & Wochenübersicht (v2.1.3)</title>
+    <title>Stempeluhr & Wochenübersicht (v2.1.4)</title>
 
     <link rel="manifest" id="app-manifest-link" href="./manifest.json">
     <link rel="icon" id="fav-32" type="image/png" sizes="32x32" href="./favicon_32.png">
     <link rel="icon" id="fav-192" type="image/png" sizes="192x192" href="./favicon_192.png">
     <link rel="icon" id="fav-base" href="./favicon_192.png" type="image/png">
     <link rel="apple-touch-icon" id="fav-apple" sizes="180x180" href="./favicon_180.png">
-    <link rel="stylesheet" href="./styles.css?v=213">
+    <link rel="stylesheet" href="./styles.css?v=214">
 
     <script>
-        const APP_VERSION = "2.1.3";
+        const APP_VERSION = "2.1.4";
         window.hslToHex = function(h, s, l) {
             h = ((h % 360) + 360) % 360;
             s /= 100; l /= 100;
@@ -38,6 +38,7 @@
             const favBase = document.getElementById("fav-base");
             const favApple = document.getElementById("fav-apple");
             const splashImg = document.getElementById("welcome-splash-favicon");
+            const curtainImg = document.getElementById("curtain-yoyo-img");
 
             if (manifestEl) manifestEl.setAttribute("href", isRose ? "./manifest-rose.json" : "./manifest.json");
             if (fav32) fav32.setAttribute("href", isRose ? "./favicon_rose_32.png" : "./favicon_32.png");
@@ -45,6 +46,7 @@
             if (favBase) favBase.setAttribute("href", isRose ? "./favicon_rose_192.png" : "./favicon_192.png");
             if (favApple) favApple.setAttribute("href", isRose ? "./favicon_rose_180.png" : "./favicon_180.png");
             if (splashImg) splashImg.setAttribute("src", isRose ? "./favicon_rose_192.png" : "./favicon_192.png");
+            if (curtainImg) curtainImg.setAttribute("src", isRose ? "./favicon_rose_192.png" : "./favicon_192.png");
         };
 
         (function() {
@@ -85,12 +87,12 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="Stempeluhr">
 
-    <script src="./scribbles.js?v=213" defer></script>
-    <script src="./holidays-nds.js?v=213" defer></script>
-    <script src="./phrases.js?v=213" defer></script>
-    <script src="./pdf-export.js?v=213" defer></script>
-    <script src="./keypad.js?v=213" defer></script>
-    <script src="./app.js?v=213" defer></script>
+    <script src="./scribbles.js?v=214" defer></script>
+    <script src="./holidays-nds.js?v=214" defer></script>
+    <script src="./phrases.js?v=214" defer></script>
+    <script src="./pdf-export.js?v=214" defer></script>
+    <script src="./keypad.js?v=214" defer></script>
+    <script src="./app.js?v=214" defer></script>
 </head>
 <body>
     <div class="edge-bg-layer" id="edge-bg-layer"></div>
@@ -149,6 +151,21 @@
             </div>
         </div>
     </section>
+
+    <!-- FEIERABEND-THEATERVORHANG + JOJO-FAVICON -->
+    <div class="feierabend-curtain" id="feierabend-curtain" aria-hidden="true">
+        <div class="curtain-drape"></div>
+        <div class="curtain-yoyo-string" id="curtain-yoyo-string" aria-hidden="true"></div>
+        <div class="curtain-header" id="curtain-header">
+            <div class="curtain-badge">Feierabend</div>
+            <div class="curtain-greeting" id="curtain-greeting">Schönen Feierabend!</div>
+            <div class="curtain-time-sub" id="curtain-time-sub">Beendet</div>
+        </div>
+        <button type="button" class="curtain-yoyo-btn" id="btn-curtain-wake" aria-label="App aufwecken">
+            <img id="curtain-yoyo-img" src="./favicon_192.png" alt="" draggable="false">
+        </button>
+        <div class="curtain-wake-hint" id="curtain-wake-hint">Tippen zum Aufwecken</div>
+    </div>
 
     <!-- VOLLBILD-APP: SCREEN 2 (TAG / UHR), SCREEN 3 (WOCHE), SCREEN 4 (MENÜ) -->
     <div class="container" id="app-container">
@@ -361,7 +378,7 @@
                         </div>
 
                         <div class="version-update-bar">
-                            <span id="app-version-label" style="font-weight:bold;">Version 2.1.3</span>
+                            <span id="app-version-label" style="font-weight:bold;">Version 2.1.4</span>
                             <button type="button" class="btn-force-update" id="btn-force-update">↻ Update erzwingen</button>
                         </div>
                     </div>

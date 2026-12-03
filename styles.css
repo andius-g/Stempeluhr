@@ -1,5 +1,5 @@
 /* =========================================================
-   STEMPELUHR & WOCHENÜBERSICHT — DESIGN & LAYOUT (VERSION 2.1.3)
+   STEMPELUHR & WOCHENÜBERSICHT — DESIGN & LAYOUT (VERSION 2.1.4)
    ========================================================= */
 :root {
     --hue: 195;
@@ -1653,4 +1653,233 @@ body.keypad-open .modal-content {
         transition-duration: 0.01ms !important;
         scroll-behavior: auto !important;
     }
+}
+
+/* =========================================================
+   FEIERABEND-THEATERVORHANG + JOJO-FAVICON
+   ========================================================= */
+.feierabend-curtain {
+    --yoyo-start-y: 120px;
+    --yoyo-floor-y: calc(100dvh - 52px);
+    --yoyo-rest-y: 52dvh;
+    position: fixed;
+    inset: 0;
+    z-index: 3600;
+    display: none;
+    overflow: hidden;
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+}
+.feierabend-curtain.is-active {
+    display: block;
+}
+
+.curtain-drape {
+    position: absolute;
+    inset: 0;
+    background:
+        repeating-linear-gradient(
+            90deg,
+            rgba(0, 0, 0, 0.24) 0px,
+            rgba(255, 255, 255, 0.06) 14px,
+            rgba(0, 0, 0, 0.28) 28px,
+            rgba(255, 255, 255, 0.04) 44px
+        ),
+        linear-gradient(
+            180deg,
+            oklch(22% 0.09 var(--hue-deg)) 0%,
+            oklch(30% 0.11 var(--hue-deg)) 55%,
+            oklch(18% 0.08 var(--hue-deg)) 100%
+        );
+    box-shadow: inset 0 -18px 34px rgba(0, 0, 0, 0.45);
+    border-bottom: 4px solid rgba(255, 232, 180, 0.45);
+    transform: translate3d(0, -100%, 0);
+    will-change: transform;
+}
+.feierabend-curtain.is-closing .curtain-drape {
+    animation: curtainDropDown 0.82s cubic-bezier(0.22, 0.88, 0.34, 1) forwards;
+}
+.feierabend-curtain.is-closed .curtain-drape {
+    transform: translate3d(0, 0, 0);
+}
+.feierabend-curtain.is-opening .curtain-drape {
+    animation: curtainLiftUp 0.48s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.curtain-yoyo-string {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 2px;
+    height: var(--yoyo-rest-y);
+    margin-left: -1px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.58));
+    transform-origin: top center;
+    opacity: 0;
+    pointer-events: none;
+}
+.feierabend-curtain.is-closing .curtain-yoyo-string {
+    animation: yoyoStringSync 1.38s cubic-bezier(0.22, 0.8, 0.36, 1) forwards;
+}
+.feierabend-curtain.is-closed .curtain-yoyo-string {
+    opacity: 0.72;
+    height: var(--yoyo-rest-y);
+}
+.feierabend-curtain.is-opening .curtain-yoyo-string {
+    opacity: 0;
+    transition: opacity 0.22s ease;
+}
+
+.curtain-header {
+    position: absolute;
+    top: calc(env(safe-area-inset-top, 18px) + 34px);
+    left: 24px;
+    right: 24px;
+    text-align: center;
+    color: #ffffff;
+    opacity: 0;
+    transform: translateY(-10px);
+    pointer-events: none;
+    transition: opacity 0.36s ease, transform 0.36s ease;
+}
+.feierabend-curtain.is-closed .curtain-header {
+    opacity: 1;
+    transform: translateY(0);
+}
+.feierabend-curtain.is-opening .curtain-header {
+    opacity: 0;
+    transform: translateY(-14px);
+    transition: opacity 0.2s ease, transform 0.2s ease;
+}
+.curtain-badge {
+    display: inline-block;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.16);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    font-size: 0.78em;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+}
+.curtain-greeting {
+    font-size: 1.55em;
+    font-weight: 800;
+    line-height: 1.2;
+    text-shadow: 0 3px 14px rgba(0, 0, 0, 0.42);
+}
+.curtain-time-sub {
+    margin-top: 6px;
+    font-size: 0.92em;
+    opacity: 0.84;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.curtain-yoyo-btn {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 86px;
+    height: 86px;
+    margin-left: -43px;
+    margin-top: -43px;
+    padding: 4px;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.55);
+    background: rgba(255, 255, 255, 0.18);
+    box-shadow: 0 0 0 8px rgba(255, 255, 255, 0.12), 0 18px 38px rgba(0, 0, 0, 0.52);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transform: translate3d(0, var(--yoyo-rest-y), 0);
+    will-change: transform;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+}
+.curtain-yoyo-btn img {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    object-fit: cover;
+    display: block;
+    pointer-events: none;
+    -webkit-touch-callout: none;
+    -webkit-user-drag: none;
+}
+.feierabend-curtain.is-closing .curtain-yoyo-btn {
+    animation: yoyoDropAndBounce 1.38s cubic-bezier(0.22, 0.78, 0.35, 1) forwards;
+}
+.feierabend-curtain.is-closed .curtain-yoyo-btn {
+    transform: translate3d(0, var(--yoyo-rest-y), 0) rotate(720deg);
+}
+.feierabend-curtain.is-opening .curtain-yoyo-btn {
+    animation: yoyoWakeUp 0.48s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.curtain-wake-hint {
+    position: absolute;
+    top: calc(var(--yoyo-rest-y) + 60px);
+    left: 24px;
+    right: 24px;
+    text-align: center;
+    color: rgba(255, 255, 255, 0.78);
+    font-size: 0.84em;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.36s ease;
+}
+.feierabend-curtain.is-closed .curtain-wake-hint {
+    opacity: 1;
+}
+.feierabend-curtain.is-opening .curtain-wake-hint {
+    opacity: 0;
+    transition: opacity 0.16s ease;
+}
+
+@keyframes curtainDropDown {
+    0%   { transform: translate3d(0, -100%, 0); }
+    85%  { transform: translate3d(0, 1.2%, 0); }
+    100% { transform: translate3d(0, 0, 0); }
+}
+@keyframes curtainLiftUp {
+    0%   { transform: translate3d(0, 0, 0); }
+    100% { transform: translate3d(0, -100%, 0); }
+}
+@keyframes yoyoDropAndBounce {
+    0% {
+        transform: translate3d(0, var(--yoyo-start-y), 0) rotate(0deg) scale(0.78);
+    }
+    54% {
+        transform: translate3d(0, var(--yoyo-floor-y), 0) rotate(520deg) scale(1.04, 0.94);
+    }
+    60% {
+        transform: translate3d(0, var(--yoyo-floor-y), 0) rotate(560deg) scale(1.14, 0.86);
+    }
+    84% {
+        transform: translate3d(0, calc(var(--yoyo-rest-y) - 18px), 0) rotate(705deg) scale(0.98, 1.03);
+    }
+    93% {
+        transform: translate3d(0, calc(var(--yoyo-rest-y) + 6px), 0) rotate(726deg) scale(1.01, 0.99);
+    }
+    100% {
+        transform: translate3d(0, var(--yoyo-rest-y), 0) rotate(720deg) scale(1);
+    }
+}
+@keyframes yoyoStringSync {
+    0%   { opacity: 0.85; height: var(--yoyo-start-y); }
+    56%  { opacity: 0.9;  height: var(--yoyo-floor-y); }
+    84%  { opacity: 0.78; height: calc(var(--yoyo-rest-y) - 18px); }
+    100% { opacity: 0.72; height: var(--yoyo-rest-y); }
+}
+@keyframes yoyoWakeUp {
+    0%   { transform: translate3d(0, var(--yoyo-rest-y), 0) rotate(720deg) scale(1); opacity: 1; }
+    100% { transform: translate3d(0, var(--yoyo-start-y), 0) rotate(360deg) scale(0.76); opacity: 0; }
 }

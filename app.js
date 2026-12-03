@@ -98,7 +98,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const applyKeyboardModeToInputs = () => keypad.applyModeToInputs();
 
     const versionLabelEl = document.getElementById("app-version-label");
-    if (versionLabelEl) versionLabelEl.textContent = `Version ${typeof APP_VERSION !== "undefined" ? APP_VERSION : "2.1.3"}`;
+    if (versionLabelEl) versionLabelEl.textContent = `Version ${typeof APP_VERSION !== "undefined" ? APP_VERSION : "2.1.4"}`;
 
     const liveTimeEl = document.getElementById("live-clock-time");
     const liveDayEl = document.getElementById("live-clock-day");
@@ -837,7 +837,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     document.addEventListener("contextmenu", (e) => {
-        if (e.target && e.target.closest("#welcome-favicon-hero, #welcome-splash-favicon, .icon-variant-card")) {
+        if (e.target && e.target.closest("#welcome-favicon-hero, #welcome-splash-favicon, #btn-curtain-wake, #curtain-yoyo-img, .icon-variant-card")) {
             e.preventDefault();
         }
     });
@@ -992,6 +992,75 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
+    const feierabendCurtain = document.getElementById("feierabend-curtain");
+    const curtainGreetingEl = document.getElementById("curtain-greeting");
+    const curtainTimeSubEl = document.getElementById("curtain-time-sub");
+    const btnCurtainWake = document.getElementById("btn-curtain-wake");
+    let curtainAnimTimer = null;
+    let curtainImpactTimer = null;
+
+    function openFeierabendCurtain(animate = true) {
+        if (!feierabendCurtain) return;
+        clearTimeout(curtainAnimTimer);
+        clearTimeout(curtainImpactTimer);
+
+        const heroEl = document.getElementById("welcome-favicon-hero");
+        const startY = heroEl ? Math.round(heroEl.getBoundingClientRect().top + heroEl.getBoundingClientRect().height / 2) : 130;
+        const actionRect = btnWelcomeAction ? btnWelcomeAction.getBoundingClientRect() : null;
+        const restY = (actionRect && actionRect.height > 0)
+            ? Math.round(actionRect.top + actionRect.height / 2)
+            : Math.round(window.innerHeight * 0.54);
+        const floorY = Math.max(restY + 80, Math.round(window.innerHeight - 48));
+
+        feierabendCurtain.style.setProperty("--yoyo-start-y", `${Math.max(70, startY)}px`);
+        feierabendCurtain.style.setProperty("--yoyo-rest-y", `${restY}px`);
+        feierabendCurtain.style.setProperty("--yoyo-floor-y", `${floorY}px`);
+
+        if (curtainGreetingEl) {
+            const phrase = resolveCurrentPhraseText("farewell", false) || "Schönen Feierabend!";
+            curtainGreetingEl.textContent = phrase;
+        }
+        if (curtainTimeSubEl) {
+            const pE = getLastFilledEnd();
+            curtainTimeSubEl.textContent = pE ? `Feierabend um ${pE.h}:${pE.m} Uhr` : "Arbeitstag beendet";
+        }
+
+        feierabendCurtain.classList.remove("is-opening", "is-closing", "is-closed");
+        feierabendCurtain.classList.add("is-active");
+        feierabendCurtain.setAttribute("aria-hidden", "false");
+
+        if (animate) {
+            feierabendCurtain.classList.add("is-closing");
+            curtainImpactTimer = setTimeout(() => safeVibrate([16, 28, 10]), 740);
+            curtainAnimTimer = setTimeout(() => {
+                feierabendCurtain.classList.remove("is-closing");
+                feierabendCurtain.classList.add("is-closed");
+            }, 1390);
+        } else {
+            feierabendCurtain.classList.add("is-closed");
+        }
+    }
+
+    function wakeFromFeierabendCurtain() {
+        if (!feierabendCurtain || !feierabendCurtain.classList.contains("is-active")) return;
+        clearTimeout(curtainAnimTimer);
+        clearTimeout(curtainImpactTimer);
+        safeVibrate(8);
+        feierabendCurtain.classList.remove("is-closing", "is-closed");
+        feierabendCurtain.classList.add("is-opening");
+        curtainAnimTimer = setTimeout(() => {
+            feierabendCurtain.classList.remove("is-active", "is-opening");
+            feierabendCurtain.setAttribute("aria-hidden", "true");
+        }, 490);
+    }
+
+    if (btnCurtainWake) {
+        btnCurtainWake.addEventListener("click", (e) => {
+            e.stopPropagation();
+            wakeFromFeierabendCurtain();
+        });
+    }
+
     function releaseOrbMode() {
         if (!orbModeActive) { orbGestureLock = false; return; }
         const decision = orbArmedDecision;
@@ -999,6 +1068,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (decision === "finalize") {
             todayFinalized = true;
             triggerStampGoNow();
+            openFeierabendCurtain(true);
         }
     }
 
@@ -3109,7 +3179,8 @@ document.addEventListener("DOMContentLoaded", () => {
     document.addEventListener("touchstart", (e) => {
         const anyModalOpen = (dayEditorModal && dayEditorModal.classList.contains("active"))
             || (pdfExportModal && pdfExportModal.classList.contains("active"))
-            || (backfillModal && backfillModal.classList.contains("active"));
+            || (backfillModal && backfillModal.classList.contains("active"))
+            || (feierabendCurtain && feierabendCurtain.classList.contains("is-active"));
 
         const startX = e.touches.length === 1 ? e.touches[0].clientX : 0;
         const nearIosEdge = startX < 24 || startX > (window.innerWidth - 24);
