@@ -98,7 +98,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const applyKeyboardModeToInputs = () => keypad.applyModeToInputs();
 
     const versionLabelEl = document.getElementById("app-version-label");
-    if (versionLabelEl) versionLabelEl.textContent = `Version ${typeof APP_VERSION !== "undefined" ? APP_VERSION : "2.1.6"}`;
+    if (versionLabelEl) versionLabelEl.textContent = `Version ${typeof APP_VERSION !== "undefined" ? APP_VERSION : "2.1.7"}`;
 
     const liveTimeEl = document.getElementById("live-clock-time");
     const liveDayEl = document.getElementById("live-clock-day");
@@ -771,6 +771,15 @@ document.addEventListener("DOMContentLoaded", () => {
         return cleanNet + deduct45;
     }
 
+    function isTodayWeekend() {
+        const dow = new Date().getDay();
+        return dow === 0 || dow === 6;
+    }
+
+    function getTodaySollSecs() {
+        return isTodayWeekend() ? 0 : ((sollHours * 3600) + (sollMinutes * 60));
+    }
+
     function updateWelcomeSollWidget() {
         if (!welcomeSollWidget) return;
         if (!sollWidgetEnabled || !welcomeOverlay.classList.contains("active")) {
@@ -782,7 +791,7 @@ document.addEventListener("DOMContentLoaded", () => {
             || (sollWidgetMode === "come" && welcomeActionMode === "come");
 
         const pS = getFirstFilledStart();
-        const sollTotalSecs = (sollHours * 3600) + (sollMinutes * 60);
+        const sollTotalSecs = getTodaySollSecs();
         if (!modeMatches || !pS || sollTotalSecs <= 0 || todayFinalized) {
             welcomeSollWidget.style.display = "none";
             return;
@@ -1000,7 +1009,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!welcomeOverlay) return;
         const metrics = getSessionMetrics(null);
         const { netSecs } = getDeductionDetails(metrics.totalPresSecs, getTodaySmokeSecs(), metrics.totalGapSecs);
-        const sollSecsPerDay = (sollHours * 3600) + (sollMinutes * 60);
+        const sollSecsPerDay = getTodaySollSecs();
         const overSecs = netSecs - sollSecsPerDay;
         const sign = overSecs < 0 ? "-" : "+";
         const absSecs = Math.abs(overSecs);
@@ -2511,7 +2520,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
 
         const { netSecs, totalDeductSecs } = getDeductionDetails(totalPresSecs, getTodaySmokeSecs(), metrics.totalGapSecs);
-        const overSecs = netSecs - ((sollHours * 3600) + (sollMinutes * 60));
+        const overSecs = netSecs - getTodaySollSecs();
 
         const sign = overSecs < 0 ? "-" : "+";
         const aSecs = Math.abs(overSecs);
