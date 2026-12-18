@@ -1,5 +1,5 @@
 /* =========================================================
-   STEMPELUHR & WOCHENÜBERSICHT — DESIGN & LAYOUT (VERSION 2.1.9)
+   STEMPELUHR & WOCHENÜBERSICHT — DESIGN & LAYOUT (VERSION 2.2.0)
    ========================================================= */
 :root {
     --hue: 195;
@@ -23,31 +23,53 @@
     --secondary-dark: oklch(calc(var(--lightness) + 3%) 0.23 calc(var(--hue-deg) + 248deg));
     --secondary-hover: oklch(calc(var(--lightness) + 6%) 0.24 calc(var(--hue-deg) + 240deg));
 
+    --on-primary-light: #ffffff;
+    --on-primary: #ffffff;
+    --on-primary-dark: #ffffff;
+    --on-secondary-light: #ffffff;
+    --on-secondary: #ffffff;
+    --on-secondary-dark: #ffffff;
+
+    --surface-bg: var(--bg-color);
+    --surface-card: var(--white);
+    --surface-subcard: var(--subcard-bg);
+    --border-width: 1px;
+    --shadow-sticky: 0 6px 18px rgba(15, 23, 42, 0.08);
+    --shadow-card: none;
+    --shadow-cta: 0 8px 20px rgba(15, 23, 42, 0.14);
+    --card-blur: 0px;
+    --scribble-opacity-app: 0.55;
+    --scribble-opacity-welcome: 0.22;
+
+    --status-sick: #c95b5b;
+    --status-holiday: #5a8366;
+
     --white: #ffffff;
-    --box-shadow: 0 4px 14px rgba(0, 0, 0, 0.07);
+    --box-shadow: var(--shadow-card);
 
     --radius-header: 14px;
     --radius-card: 14px;
     --radius-btn: 12px;
     --radius-subcard: 12px;
     --radius-modal: 18px;
-    --welcome-btn-come-radius: 20px;
-    --welcome-btn-go-radius: 20px;
-    --welcome-menu-radius: 20px;
+    --radius-chip: 999px;
+    --radius-icon: 12px;
+    --welcome-btn-come-radius: 18px;
+    --welcome-btn-go-radius: 18px;
+    --welcome-menu-radius: 16px;
 }
 
 html[data-style="asymmetric"] {
     --a: var(--asym-intensity);
 
-    --radius-header: calc(14px + 14px * var(--a)) calc(14px + 2px * var(--a)) calc(14px + 12px * var(--a)) calc(14px + 2px * var(--a)) / calc(14px + 8px * var(--a)) calc(14px + 4px * var(--a)) calc(14px + 8px * var(--a)) calc(14px + 4px * var(--a));
-    --radius-card: calc(14px + 18px * var(--a)) calc(14px + 2px * var(--a)) calc(14px + 14px * var(--a)) calc(14px + 4px * var(--a)) / calc(14px + 10px * var(--a)) calc(14px + 4px * var(--a)) calc(14px + 10px * var(--a)) calc(14px + 4px * var(--a));
+    /* Asymmetrie gezielt auf Haupt-CTAs, Status-Chips & Icons – nicht auf Tabellenzeilen/Inputs/Container */
     --radius-btn: calc(12px + 10px * var(--a)) calc(12px - 4px * var(--a)) calc(12px + 8px * var(--a)) calc(12px - 4px * var(--a));
-    --radius-subcard: calc(12px + 8px * var(--a)) calc(12px - 4px * var(--a)) calc(12px + 6px * var(--a)) calc(12px - 4px * var(--a));
-    --radius-modal: calc(18px + 16px * var(--a)) calc(18px - 4px * var(--a)) calc(18px + 14px * var(--a)) calc(18px - 4px * var(--a)) / calc(18px + 8px * var(--a)) calc(18px - 2px * var(--a)) calc(18px + 8px * var(--a)) calc(18px - 2px * var(--a));
+    --radius-chip: calc(14px + 10px * var(--a)) calc(14px - 6px * var(--a)) calc(14px + 8px * var(--a)) calc(14px - 6px * var(--a));
+    --radius-icon: calc(12px + 9px * var(--a)) calc(12px - 5px * var(--a)) calc(12px + 7px * var(--a)) calc(12px - 5px * var(--a));
 
     --welcome-btn-come-radius: calc(20px + 22px * var(--a)) calc(20px - 6px * var(--a)) calc(20px + 18px * var(--a)) calc(20px - 4px * var(--a)) / calc(20px + 12px * var(--a)) calc(20px - 4px * var(--a)) calc(20px + 12px * var(--a)) calc(20px - 4px * var(--a));
     --welcome-btn-go-radius: calc(20px - 6px * var(--a)) calc(20px + 22px * var(--a)) calc(20px - 4px * var(--a)) calc(20px + 18px * var(--a)) / calc(20px - 4px * var(--a)) calc(20px + 12px * var(--a)) calc(20px - 4px * var(--a)) calc(20px + 12px * var(--a));
-    --welcome-menu-radius: calc(20px - 4px * var(--a)) calc(20px + 18px * var(--a)) calc(20px - 6px * var(--a)) calc(20px + 16px * var(--a)) / calc(20px - 4px * var(--a)) calc(20px + 10px * var(--a)) calc(20px - 4px * var(--a)) calc(20px + 10px * var(--a));
+    --welcome-menu-radius: calc(16px - 4px * var(--a)) calc(16px + 14px * var(--a)) calc(16px - 5px * var(--a)) calc(16px + 12px * var(--a));
 }
 
 * {
@@ -2108,4 +2130,638 @@ body.keypad-open .modal-content {
     flex: 1;
     height: 1px;
     background: var(--border-color);
+}
+
+/* =========================================================
+   V2.2.0: 6 STYLE-PRESETS (OHNE NR. 5 & NR. 8)
+   ========================================================= */
+
+/* 1. Ozean / Soft Utility (Default) */
+html[data-preset="ocean-soft"] {
+    --bg-color: #eef4f7;
+    --card-bg: #e2ecf1;
+    --subcard-bg: #f6fafc;
+    --surface-bg: #eef4f7;
+    --surface-card: #ffffff;
+    --surface-subcard: #f6fafc;
+    --border-color: #cbdbe3;
+    --border-width: 1px;
+    --text-color: #153647;
+    --primary-light: #2697c2;
+    --primary-color: #157ca6;
+    --primary-dark: #0d597a;
+    --primary-hover: #116a8f;
+    --secondary-light: #e8865d;
+    --secondary-color: #d9653b;
+    --secondary-dark: #a6411e;
+    --secondary-hover: #c2542d;
+    --shadow-sticky: 0 6px 18px rgba(15, 38, 52, 0.08);
+    --shadow-card: none;
+    --shadow-cta: 0 8px 20px rgba(13, 89, 122, 0.18);
+    --card-blur: 0px;
+    --scribble-opacity-app: 0.45;
+    --scribble-opacity-welcome: 0.18;
+    --radius-header: 14px;
+    --radius-card: 14px;
+    --radius-subcard: 12px;
+    --status-sick: #c95b5b;
+    --status-holiday: #4f8262;
+}
+
+/* 2. Dark / OLED Slate */
+html[data-preset="dark-oled"] {
+    --bg-color: #0c1118;
+    --card-bg: #131b26;
+    --subcard-bg: #182230;
+    --surface-bg: #0c1118;
+    --surface-card: #141d29;
+    --surface-subcard: #1a2433;
+    --border-color: #273549;
+    --border-width: 1px;
+    --text-color: #e6edf6;
+    --primary-light: #38bdf8;
+    --primary-color: #0ea5e9;
+    --primary-dark: #0369a1;
+    --primary-hover: #0284c7;
+    --secondary-light: #fbbf24;
+    --secondary-color: #f59e0b;
+    --secondary-dark: #b45309;
+    --secondary-hover: #d97706;
+    --shadow-sticky: 0 8px 24px rgba(0, 0, 0, 0.45);
+    --shadow-card: none;
+    --shadow-cta: 0 8px 24px rgba(0, 0, 0, 0.42);
+    --card-blur: 0px;
+    --scribble-opacity-app: 0.10;
+    --scribble-opacity-welcome: 0.12;
+    --radius-header: 14px;
+    --radius-card: 14px;
+    --radius-subcard: 12px;
+    --status-sick: #dc4c54;
+    --status-holiday: #2f855a;
+}
+
+/* 3. Bento Minimal */
+html[data-preset="bento-minimal"] {
+    --bg-color: #f5f6f8;
+    --card-bg: #eceff3;
+    --subcard-bg: #fafbfc;
+    --surface-bg: #f5f6f8;
+    --surface-card: #ffffff;
+    --surface-subcard: #fafbfc;
+    --border-color: #dde1e8;
+    --border-width: 1px;
+    --text-color: #181f2c;
+    --primary-light: #4b5563;
+    --primary-color: #1f2937;
+    --primary-dark: #111827;
+    --primary-hover: #111827;
+    --secondary-light: #6366f1;
+    --secondary-color: #4f46e5;
+    --secondary-dark: #3730a3;
+    --secondary-hover: #4338ca;
+    --shadow-sticky: 0 4px 12px rgba(17, 24, 39, 0.06);
+    --shadow-card: none;
+    --shadow-cta: 0 4px 14px rgba(17, 24, 39, 0.14);
+    --card-blur: 0px;
+    --scribble-opacity-app: 0.07;
+    --scribble-opacity-welcome: 0.07;
+    --radius-header: 12px;
+    --radius-card: 12px;
+    --radius-subcard: 10px;
+    --status-sick: #b91c1c;
+    --status-holiday: #3f6f54;
+}
+
+/* 4. Warm Editorial / Paper */
+html[data-preset="warm-paper"] {
+    --bg-color: #f7f3ea;
+    --card-bg: #ede5d6;
+    --subcard-bg: #fcfaf4;
+    --surface-bg: #f7f3ea;
+    --surface-card: #fffdf8;
+    --surface-subcard: #faf6ed;
+    --border-color: #dad0be;
+    --border-width: 1px;
+    --text-color: #36291e;
+    --primary-light: #b86c42;
+    --primary-color: #8f4f2b;
+    --primary-dark: #663419;
+    --primary-hover: #7a4222;
+    --secondary-light: #548c7c;
+    --secondary-color: #3c6e60;
+    --secondary-dark: #254d42;
+    --secondary-hover: #315c50;
+    --shadow-sticky: 0 4px 14px rgba(54, 41, 30, 0.07);
+    --shadow-card: none;
+    --shadow-cta: 0 6px 16px rgba(54, 41, 30, 0.14);
+    --card-blur: 0px;
+    --scribble-opacity-app: 0.28;
+    --scribble-opacity-welcome: 0.14;
+    --radius-header: 10px;
+    --radius-card: 10px;
+    --radius-subcard: 8px;
+    --status-sick: #b54848;
+    --status-holiday: #4e7a5b;
+}
+
+/* 6. Neobrutalism (Retro-Indie) */
+html[data-preset="neobrutalism"] {
+    --bg-color: #fff7d6;
+    --card-bg: #ffefc2;
+    --subcard-bg: #ffffff;
+    --surface-bg: #fff7d6;
+    --surface-card: #ffffff;
+    --surface-subcard: #ffffff;
+    --border-color: #141414;
+    --border-width: 2px;
+    --text-color: #141414;
+    --primary-light: #ff7657;
+    --primary-color: #ff5e3a;
+    --primary-dark: #d93817;
+    --primary-hover: #e64a27;
+    --secondary-light: #3b82f6;
+    --secondary-color: #2563eb;
+    --secondary-dark: #1d4ed8;
+    --secondary-hover: #1d4ed8;
+    --shadow-sticky: 4px 4px 0 #141414;
+    --shadow-card: 3px 3px 0 #141414;
+    --shadow-cta: 4px 4px 0 #141414;
+    --card-blur: 0px;
+    --scribble-opacity-app: 0.16;
+    --scribble-opacity-welcome: 0.12;
+    --radius-header: 6px;
+    --radius-card: 6px;
+    --radius-subcard: 6px;
+    --status-sick: #ef4444;
+    --status-holiday: #16a34a;
+}
+
+/* 7. Glass / Frosted */
+html[data-preset="glass-frosted"] {
+    --bg-color: #e6eff8;
+    --card-bg: rgba(255, 255, 255, 0.52);
+    --subcard-bg: rgba(255, 255, 255, 0.64);
+    --surface-bg: #e6eff8;
+    --surface-card: rgba(255, 255, 255, 0.68);
+    --surface-subcard: rgba(255, 255, 255, 0.56);
+    --border-color: rgba(255, 255, 255, 0.78);
+    --border-width: 1px;
+    --text-color: #172b45;
+    --primary-light: #3b82f6;
+    --primary-color: #2563eb;
+    --primary-dark: #1d4ed8;
+    --primary-hover: #1d4ed8;
+    --secondary-light: #14b8a6;
+    --secondary-color: #0d9488;
+    --secondary-dark: #0f766e;
+    --secondary-hover: #0f766e;
+    --shadow-sticky: 0 8px 24px rgba(23, 43, 69, 0.10);
+    --shadow-card: none;
+    --shadow-cta: 0 10px 24px rgba(37, 99, 235, 0.22);
+    --card-blur: 12px;
+    --scribble-opacity-app: 0.35;
+    --scribble-opacity-welcome: 0.18;
+    --radius-header: 16px;
+    --radius-card: 16px;
+    --radius-subcard: 13px;
+    --status-sick: #e11d48;
+    --status-holiday: #0d9488;
+}
+
+/* Glass-Hintergrund + Performance-Fallback ohne backdrop-filter */
+html[data-preset="glass-frosted"] body,
+html[data-preset="glass-frosted"] .edge-bg-layer {
+    background:
+        radial-gradient(circle at 12% 10%, rgba(59, 130, 246, 0.20) 0%, transparent 48%),
+        radial-gradient(circle at 88% 85%, rgba(20, 184, 166, 0.18) 0%, transparent 50%),
+        var(--bg-color);
+}
+html[data-preset="glass-frosted"] .top-header-card,
+html[data-preset="glass-frosted"] .feature-section,
+html[data-preset="glass-frosted"] .output-decimal,
+html[data-preset="glass-frosted"] .week-row,
+html[data-preset="glass-frosted"] .day-pause-overview-card,
+html[data-preset="glass-frosted"] .section-accordion-card,
+html[data-preset="glass-frosted"] .settings-nav-card {
+    backdrop-filter: blur(var(--card-blur));
+    -webkit-backdrop-filter: blur(var(--card-blur));
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    html[data-preset="glass-frosted"] {
+        --card-bg: #eef4fb;
+        --subcard-bg: #f6faff;
+        --surface-card: #f8fbff;
+        --surface-subcard: #f1f6fc;
+        --border-color: #c8d9ec;
+    }
+}
+
+/* Warm Editorial / Paper Typografie-Akzent */
+html[data-preset="warm-paper"] .welcome-greeting,
+html[data-preset="warm-paper"] .subpage-header h2 {
+    font-family: Georgia, "Times New Roman", serif;
+    letter-spacing: -0.2px;
+}
+
+/* Neobrutalism harte Kanten auf Buttons & Inputs */
+html[data-preset="neobrutalism"] .btn-welcome-action,
+html[data-preset="neobrutalism"] .tab-btn,
+html[data-preset="neobrutalism"] .settings-btn,
+html[data-preset="neobrutalism"] .dpo-pill,
+html[data-preset="neobrutalism"] .status-badge-pill,
+html[data-preset="neobrutalism"] .week-row,
+html[data-preset="neobrutalism"] .kg-pill,
+html[data-preset="neobrutalism"] .output-decimal {
+    border: 2px solid #141414;
+}
+html[data-preset="neobrutalism"] .btn-welcome-action,
+html[data-preset="neobrutalism"] .tab-btn,
+html[data-preset="neobrutalism"] .settings-btn,
+html[data-preset="neobrutalism"] .settings-save {
+    box-shadow: 3px 3px 0 #141414;
+}
+
+/* Dark / OLED Slate Flächen- & Kontrast-Absicherung */
+html[data-preset="dark-oled"] .top-header-card,
+html[data-preset="dark-oled"] .feature-section,
+html[data-preset="dark-oled"] .modal-content,
+html[data-preset="dark-oled"] .day-pause-overview-card,
+html[data-preset="dark-oled"] .section-accordion-card,
+html[data-preset="dark-oled"] .settings-nav-card,
+html[data-preset="dark-oled"] .week-window-card,
+html[data-preset="dark-oled"] .output-decimal,
+html[data-preset="dark-oled"] .week-row,
+html[data-preset="dark-oled"] .kg-pill,
+html[data-preset="dark-oled"] .clock-status-card,
+html[data-preset="dark-oled"] .btn-add-day-entry,
+html[data-preset="dark-oled"] .btn-add-clock-block,
+html[data-preset="dark-oled"] .widget-mode-pill:not(.selected),
+html[data-preset="dark-oled"] .palette-chip,
+html[data-preset="dark-oled"] .style-preset-card,
+html[data-preset="dark-oled"] .icon-variant-card,
+html[data-preset="dark-oled"] .setting-box-row,
+html[data-preset="dark-oled"] .harmony-select,
+html[data-preset="dark-oled"] .btn-subpage-back,
+html[data-preset="dark-oled"] .btn-force-update,
+html[data-preset="dark-oled"] .btn-date-jump,
+html[data-preset="dark-oled"] .kw-merged-swipebar,
+html[data-preset="dark-oled"] .smoke-counter-box,
+html[data-preset="dark-oled"] .day-status-chip:not(.selected),
+html[data-preset="dark-oled"] .scribble-svg-chip:not(.selected),
+html[data-preset="dark-oled"] .custom-keypad-sheet,
+html[data-preset="dark-oled"] .kp-key:not(.kp-enter) {
+    background-color: var(--surface-card);
+    color: var(--text-color);
+    border-color: var(--border-color);
+}
+html[data-preset="dark-oled"] .feature-section,
+html[data-preset="dark-oled"] .week-window-card {
+    background-color: var(--card-bg);
+}
+html[data-preset="dark-oled"] .kg-pill-input,
+html[data-preset="dark-oled"] input[type="text"],
+html[data-preset="dark-oled"] input[type="date"],
+html[data-preset="dark-oled"] input[type="month"],
+html[data-preset="dark-oled"] select {
+    color: var(--text-color);
+}
+html[data-preset="dark-oled"] .welcome-overlay .welcome-status-card,
+html[data-preset="dark-oled"] .welcome-overlay .btn-welcome-menu,
+html[data-preset="dark-oled"] .welcome-overlay .welcome-favicon-hero {
+    background-color: var(--surface-card);
+    border-color: var(--border-color);
+    color: var(--text-color);
+}
+html[data-preset="dark-oled"] .welcome-overlay .welcome-big-clock {
+    color: var(--primary-light);
+}
+html[data-preset="dark-oled"] .welcome-overlay .welcome-status-card.is-stamped-in {
+    background-color: rgba(22, 163, 74, 0.20);
+    border-color: rgba(74, 222, 128, 0.45);
+    color: #bbf7d0;
+}
+html[data-preset="dark-oled"] .welcome-overlay .welcome-status-card.is-stamped-out {
+    background-color: rgba(217, 119, 6, 0.22);
+    border-color: rgba(251, 191, 36, 0.45);
+    color: #fde68a;
+}
+html[data-preset="dark-oled"] .welcome-overlay .welcome-status-card.is-finalized {
+    background-color: rgba(124, 58, 237, 0.24);
+    border-color: rgba(196, 181, 253, 0.48);
+    color: #ede9fe;
+}
+html[data-preset="dark-oled"] .ampel-pill.ampel-gruen {
+    background-color: rgba(22, 163, 74, 0.20);
+    border-color: rgba(74, 222, 128, 0.45);
+    color: #bbf7d0;
+}
+html[data-preset="dark-oled"] .ampel-pill.ampel-gelb {
+    background-color: rgba(217, 119, 6, 0.22);
+    border-color: rgba(251, 191, 36, 0.45);
+    color: #fde68a;
+}
+html[data-preset="dark-oled"] .ampel-pill.ampel-rot {
+    background-color: rgba(220, 38, 38, 0.24);
+    border-color: rgba(248, 113, 113, 0.50);
+    color: #fecaca;
+}
+html[data-preset="dark-oled"] .app-bg-scribble-node {
+    color: var(--primary-light);
+}
+
+/* =========================================================
+   V2.2.0: ENTWIRRTE ELEVATION-HIERARCHIE & DICHTE-MODI
+   ========================================================= */
+/* Schatten primär auf schwebendem Header, CTAs & Modals; innere Flächen ruhig + 1px Border */
+.top-header-card {
+    background-color: var(--surface-card);
+    border: var(--border-width) solid var(--border-color);
+    box-shadow: var(--shadow-sticky);
+    position: relative;
+    z-index: 4;
+}
+.feature-section {
+    background-color: var(--card-bg);
+    border: var(--border-width) solid var(--border-color);
+    box-shadow: var(--shadow-card);
+}
+.output-decimal,
+.week-window-card,
+.day-pause-overview-card,
+.section-accordion-card,
+.settings-nav-card,
+.clock-status-card,
+.version-update-bar {
+    box-shadow: var(--shadow-card);
+    border-width: var(--border-width);
+}
+.output-decimal,
+.section-accordion-card,
+.settings-nav-card,
+.day-pause-overview-card {
+    background-color: var(--surface-card);
+    border-color: var(--border-color);
+}
+.week-window-card {
+    background-color: var(--surface-subcard);
+    border: var(--border-width) solid var(--border-color);
+}
+.week-row {
+    background-color: var(--surface-card);
+    border: var(--border-width) solid var(--border-color);
+    box-shadow: none;
+}
+
+/* Gezielte Asymmetrie auf Chips & Icons */
+.status-badge-pill,
+.dpo-pill {
+    border-radius: var(--radius-chip);
+}
+.settings-nav-icon,
+.tab-btn,
+.settings-btn {
+    border-radius: var(--radius-icon);
+}
+
+/* Abstandsdichte (Feinregler) */
+html[data-density="compact"] .feature-section { padding: 11px; }
+html[data-density="compact"] .week-row { padding: 5px 8px; }
+html[data-density="compact"] .dpo-pill { padding: 6px 12px; }
+html[data-density="compact"] .section-accordion-btn { padding: 9px 11px; }
+html[data-density="compact"] .output-decimal { padding: 8px 6px; }
+
+html[data-density="airy"] .feature-section { padding: 18px; }
+html[data-density="airy"] .week-row { padding: 10px 12px; }
+html[data-density="airy"] .dpo-pill { padding: 10px 15px; }
+html[data-density="airy"] .section-accordion-btn { padding: 13px 14px; }
+html[data-density="airy"] .output-decimal { padding: 14px 10px; }
+
+/* Scribbles-Opacity & globaler An/Aus-Schalter */
+.app-bg-scribble-node {
+    opacity: var(--scribble-opacity-app, 0.45);
+}
+html[data-scribbles="off"] .app-bg-scribbles,
+html[data-scribbles="off"] .welcome-scatter-field {
+    display: none !important;
+}
+
+/* Startscreen Header-Kontrast: Scribbles hinter "Guten Morgen, ..." weich abdämpfen */
+.welcome-scatter-field {
+    -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.05) 0%, rgba(0, 0, 0, 0.10) 24%, rgba(0, 0, 0, 1) 46%, rgba(0, 0, 0, 1) 100%);
+    mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.05) 0%, rgba(0, 0, 0, 0.10) 24%, rgba(0, 0, 0, 1) 46%, rgba(0, 0, 0, 1) 100%);
+}
+.welcome-overlay .scatter-anim-wrap {
+    opacity: var(--scribble-opacity-welcome, 0.18);
+}
+
+/* =========================================================
+   V2.2.0: TYPOGRAFIE, TABULAR-NUMS & FESTES WOCHEN-GRID
+   ========================================================= */
+.live-time,
+.welcome-big-clock,
+.wsw-target-time,
+.wpw-countdown,
+.wpw-limit-time,
+.wsc-sub,
+.kg-pill-input,
+#output-decimal-time,
+#output-overtime,
+#output-week-worked,
+#output-week-total,
+#glzPillText,
+#smoke-count-display,
+#sessions-gap-sum,
+.day-time-display,
+.day-label span,
+.dpo-pill-time {
+    font-variant-numeric: tabular-nums;
+}
+
+/* Wochenansicht: feste Spaltenbreiten ohne horizontales Springen */
+.week-row {
+    display: grid;
+    grid-template-columns: 74px minmax(0, 1fr) 84px;
+    align-items: center;
+    column-gap: 8px;
+}
+.week-row .day-label {
+    min-width: 0;
+}
+.week-row .day-time-display,
+.week-row .day-status-note {
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.week-row .status-badge-pill {
+    width: 84px;
+    min-width: 84px;
+    justify-self: end;
+    text-align: center;
+}
+
+/* Pausen- & 10h-Übersicht: aktiver Zustand ohne Doppelrahmen (linker Akzentbalken + Aktiv-Badge) */
+.dpo-pill {
+    position: relative;
+    padding: 9px 14px;
+}
+.dpo-pill.is-active {
+    box-shadow: inset 5px 0 0 rgba(255, 255, 255, 0.92);
+    padding-left: 17px;
+}
+.dpo-pill.is-active .dpo-pill-label::after {
+    content: " · Aktiv";
+    font-size: 0.82em;
+    font-weight: 800;
+    opacity: 0.92;
+}
+
+/* =========================================================
+   V2.2.0: WCAG-KONTRAST-TOKENS AUF BUTTONS, CHIPS & PILLEN
+   ========================================================= */
+.btn-welcome-action { color: var(--on-primary); box-shadow: var(--shadow-cta); }
+.btn-welcome-action.mode-go { color: var(--on-secondary); }
+#btn-toggle-view { color: var(--on-primary-light); }
+#btn-settings { color: var(--on-primary-dark); }
+#btn-export-backup { color: var(--on-primary-light); }
+#btn-import-backup { color: var(--on-primary-dark); }
+#btn-quick-sat { color: var(--on-primary-light); }
+#btn-quick-sun { color: var(--on-primary-dark); }
+.btn-now,
+.settings-save,
+.widget-mode-pill.selected,
+.day-status-chip.selected,
+.scribble-svg-chip.selected { color: var(--on-primary); }
+.kp-key.kp-enter { color: var(--on-secondary); }
+
+.settings-nav-card:nth-child(4n + 1) .settings-nav-icon { color: var(--on-primary-light); }
+.settings-nav-card:nth-child(4n + 2) .settings-nav-icon { color: var(--on-primary-dark); }
+.settings-nav-card:nth-child(4n + 3) .settings-nav-icon { color: var(--on-secondary-light); }
+.settings-nav-card:nth-child(4n + 4) .settings-nav-icon { color: var(--on-secondary-dark); }
+
+.clock-block-row:nth-child(odd) .kg-pill.pill-start .kg-pill-tag { color: var(--on-primary-light); }
+.clock-block-row:nth-child(even) .kg-pill.pill-start .kg-pill-tag { color: var(--on-primary-dark); }
+.clock-block-row:nth-child(odd) .kg-pill.pill-end .kg-pill-tag { color: var(--on-secondary-light); }
+.clock-block-row:nth-child(even) .kg-pill.pill-end .kg-pill-tag { color: var(--on-secondary-dark); }
+
+.week-row:nth-child(odd) .status-badge-pill[data-status="work"] { color: var(--on-primary-light); }
+.week-row:nth-child(even) .status-badge-pill[data-status="work"] { color: var(--on-primary-dark); }
+.week-row:nth-child(odd) .status-badge-pill[data-status="vacation"] { color: var(--on-secondary-light); }
+.week-row:nth-child(even) .status-badge-pill[data-status="vacation"] { color: var(--on-secondary-dark); }
+.status-badge-pill[data-status="sick"] { background-color: var(--status-sick); color: #ffffff; }
+.status-badge-pill[data-status="holiday"] { background-color: var(--status-holiday); color: #ffffff; }
+
+.dpo-pill-none { color: var(--on-primary-light); }
+.dpo-pill-30   { color: var(--on-primary-dark); }
+.dpo-pill-45   { color: var(--on-secondary-light); }
+.dpo-pill-10h  { color: var(--on-secondary-dark); }
+
+.welcome-overlay .welcome-soll-widget { color: var(--on-primary-dark); }
+.welcome-overlay .welcome-pause-widget { color: var(--on-primary-light); }
+.welcome-overlay .welcome-pause-widget.is-warner-45 { color: var(--on-secondary-light); }
+.welcome-overlay .welcome-pause-widget.is-warner-10h { color: var(--on-secondary-dark); }
+.welcome-overlay .welcome-pause-widget.is-over-10h { color: #ffffff; }
+
+/* =========================================================
+   V2.2.0: DESIGN-MENÜ — STYLE-PRESETS & FEINREGLER
+   ========================================================= */
+.design-group-section {
+    margin-bottom: 12px;
+}
+.design-group-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+    padding: 0 2px;
+}
+.design-group-label {
+    font-size: 0.78em;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    opacity: 0.76;
+}
+.design-group-meta {
+    font-size: 0.76em;
+    font-weight: 700;
+    color: var(--primary-color);
+}
+.style-preset-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+}
+.style-preset-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+    padding: 9px 10px;
+    border-radius: var(--radius-subcard);
+    border: var(--border-width) solid var(--border-color);
+    background-color: var(--surface-card);
+    color: var(--text-color);
+    cursor: pointer;
+    text-align: left;
+    transition: border-color 0.16s ease, transform 0.12s ease;
+}
+.style-preset-card:active {
+    transform: scale(0.98);
+}
+.style-preset-card.selected {
+    border: 2px solid var(--primary-color);
+    padding: 8px 9px;
+}
+.style-preset-name {
+    font-size: 0.8em;
+    font-weight: 800;
+    line-height: 1.15;
+}
+.style-preset-sub {
+    font-size: 0.7em;
+    opacity: 0.72;
+    line-height: 1.15;
+}
+.style-preset-swatches {
+    display: flex;
+    gap: 4px;
+    width: 100%;
+    margin-top: 2px;
+}
+.style-preset-swatch {
+    height: 10px;
+    flex: 1;
+    border-radius: 999px;
+    border: 1px solid rgba(128, 128, 128, 0.22);
+}
+.design-group-divider {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 10px 0 9px;
+    font-size: 0.74em;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    opacity: 0.68;
+}
+.design-group-divider::before,
+.design-group-divider::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--border-color);
+}
+.fine-control-block {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.fine-control-label {
+    font-size: 0.8em;
+    font-weight: 700;
+    opacity: 0.84;
 }

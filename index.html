@@ -1,23 +1,68 @@
 <!DOCTYPE html>
 <!-- =========================================================
-     STEMPELUHR & WOCHENÜBERSICHT — VERSION 2.1.9
+     STEMPELUHR & WOCHENÜBERSICHT — VERSION 2.2.0
      ========================================================= -->
-<html lang="de">
+<html lang="de" data-preset="ocean-soft" data-density="normal">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="theme-color" id="meta-theme-color" content="#f4ecf3">
-    <title>Stempeluhr & Wochenübersicht (v2.1.9)</title>
+    <meta name="theme-color" id="meta-theme-color" content="#eef4f7">
+    <title>Stempeluhr & Wochenübersicht (v2.2.0)</title>
 
     <link rel="manifest" id="app-manifest-link" href="./manifest.json">
     <link rel="icon" id="fav-32" type="image/png" sizes="32x32" href="./favicon_32.png">
     <link rel="icon" id="fav-192" type="image/png" sizes="192x192" href="./favicon_192.png">
     <link rel="icon" id="fav-base" href="./favicon_192.png" type="image/png">
     <link rel="apple-touch-icon" id="fav-apple" sizes="180x180" href="./favicon_180.png">
-    <link rel="stylesheet" href="./styles.css?v=219">
+    <link rel="stylesheet" href="./styles.css?v=220">
 
     <script>
-        const APP_VERSION = "2.1.9";
+        const APP_VERSION = "2.2.0";
+        window.STYLE_PRESETS = [
+            {
+                id: "ocean-soft",
+                name: "Ozean / Soft Utility",
+                subtitle: "Ruhig & alltagstauglich",
+                metaHex: "#eef4f7",
+                swatches: ["#eef4f7", "#ffffff", "#157ca6", "#d9653b"]
+            },
+            {
+                id: "dark-oled",
+                name: "Dark / OLED Slate",
+                subtitle: "Augenschonend dunkel",
+                metaHex: "#0c1118",
+                swatches: ["#0c1118", "#161f2c", "#38bdf8", "#f59e0b"]
+            },
+            {
+                id: "bento-minimal",
+                name: "Bento Minimal",
+                subtitle: "Clean & zahlenfokussiert",
+                metaHex: "#f5f6f8",
+                swatches: ["#f5f6f8", "#ffffff", "#1f2937", "#4f46e5"]
+            },
+            {
+                id: "warm-paper",
+                name: "Warm Editorial / Paper",
+                subtitle: "Creme & Notizbuch-Look",
+                metaHex: "#f7f3ea",
+                swatches: ["#f7f3ea", "#fffdf8", "#8f4f2b", "#3c6e60"]
+            },
+            {
+                id: "neobrutalism",
+                name: "Neobrutalism",
+                subtitle: "Harte Kanten & Retro",
+                metaHex: "#fff7d6",
+                swatches: ["#fff7d6", "#ffffff", "#ff5e3a", "#2563eb"]
+            },
+            {
+                id: "glass-frosted",
+                name: "Glass / Frosted",
+                subtitle: "Milchglas & Soft-Blur",
+                metaHex: "#e8f0f8",
+                swatches: ["#e8f0f8", "#f5f9ff", "#2563eb", "#0ea5a4"]
+            }
+        ];
+
         window.HARMONY_PALETTES = [
             {
                 id: "ocean",
@@ -108,7 +153,7 @@
 
         (function() {
             let h = 195, l = 44, styleMode = "classic", rawIntensity = 55, savedIconTheme = "blue";
-            let colorMode = "wheel", paletteId = "";
+            let colorMode = "preset", paletteId = "", presetId = "ocean-soft", density = "normal", scribblesEnabled = true;
             try {
                 const ph = parseInt(localStorage.getItem("appHue"), 10);
                 if (!isNaN(ph)) h = ph;
@@ -118,20 +163,33 @@
                 const pi = parseInt(localStorage.getItem("appAsymIntensity"), 10);
                 if (!isNaN(pi)) rawIntensity = pi;
                 if (localStorage.getItem("appIconTheme") === "rose") savedIconTheme = "rose";
-                if (localStorage.getItem("appColorMode") === "palette") colorMode = "palette";
+                const savedColorMode = localStorage.getItem("appColorMode");
+                if (savedColorMode === "palette" || savedColorMode === "wheel" || savedColorMode === "preset") {
+                    colorMode = savedColorMode;
+                }
                 paletteId = localStorage.getItem("appPaletteId") || "";
+                const savedPreset = localStorage.getItem("appThemePreset");
+                if (savedPreset && window.STYLE_PRESETS.some(p => p.id === savedPreset)) presetId = savedPreset;
+                const savedDensity = localStorage.getItem("appDensity");
+                if (savedDensity === "compact" || savedDensity === "normal" || savedDensity === "airy") density = savedDensity;
+                if (localStorage.getItem("appScribblesEnabled") === "false") scribblesEnabled = false;
             } catch (e) {}
 
             const light = Math.min(66, Math.max(28, l));
             const intensity = Math.min(100, Math.max(0, rawIntensity));
             const root = document.documentElement;
             root.setAttribute("data-style", styleMode);
+            root.setAttribute("data-preset", presetId);
+            root.setAttribute("data-density", density);
+            root.setAttribute("data-scribbles", scribblesEnabled ? "on" : "off");
+            root.setAttribute("data-color-mode", colorMode);
             root.style.setProperty('--hue', h);
             root.style.setProperty('--lightness', light + '%');
             root.style.setProperty('--asym-intensity', (intensity / 100).toFixed(3));
 
-            const pal = colorMode === "palette" ? window.HARMONY_PALETTES.find(p => p.id === paletteId) : null;
             const meta = document.getElementById("meta-theme-color");
+            const presetObj = window.STYLE_PRESETS.find(p => p.id === presetId) || window.STYLE_PRESETS[0];
+            const pal = colorMode === "palette" ? window.HARMONY_PALETTES.find(p => p.id === paletteId) : null;
             if (pal) {
                 root.style.setProperty('--text-color', pal.text);
                 root.style.setProperty('--bg-color', pal.bg);
@@ -148,10 +206,13 @@
                 root.style.setProperty('--secondary-hover', pal.secondaryHover);
                 root.style.backgroundColor = pal.bg;
                 if (meta) meta.setAttribute("content", pal.metaHex);
-            } else {
+            } else if (colorMode === "wheel") {
                 const bgHex = window.hslToHex(h + 120, 42, 95);
                 root.style.backgroundColor = `oklch(96% 0.028 ${(h + 120) % 360}deg)`;
                 if (meta) meta.setAttribute("content", bgHex);
+            } else {
+                root.style.backgroundColor = presetObj.metaHex;
+                if (meta) meta.setAttribute("content", presetObj.metaHex);
             }
 
             window.applyAppIconTheme(savedIconTheme);
@@ -165,12 +226,12 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="Stempeluhr">
 
-    <script src="./scribbles.js?v=219" defer></script>
-    <script src="./holidays-nds.js?v=219" defer></script>
-    <script src="./phrases.js?v=219" defer></script>
-    <script src="./pdf-export.js?v=219" defer></script>
-    <script src="./keypad.js?v=219" defer></script>
-    <script src="./app.js?v=219" defer></script>
+    <script src="./scribbles.js?v=220" defer></script>
+    <script src="./holidays-nds.js?v=220" defer></script>
+    <script src="./phrases.js?v=220" defer></script>
+    <script src="./pdf-export.js?v=220" defer></script>
+    <script src="./keypad.js?v=220" defer></script>
+    <script src="./app.js?v=220" defer></script>
 </head>
 <body>
     <div class="edge-bg-layer" id="edge-bg-layer"></div>
@@ -699,6 +760,42 @@
                             <h2>Darstellung & Design</h2>
                         </div>
 
+                        <div class="design-group-section">
+                            <div class="design-group-header">
+                                <span class="design-group-label">Style-Presets</span>
+                                <span class="design-group-meta" id="preset-active-label">Ozean / Soft Utility</span>
+                            </div>
+                            <div class="style-preset-grid" id="style-preset-grid"></div>
+                        </div>
+
+                        <div class="design-group-divider"><span>Feinregler</span></div>
+
+                        <div class="section-accordion-card" data-acc-group="design" id="density-accordion-card">
+                            <button type="button" class="section-accordion-btn" aria-expanded="false">
+                                <span class="section-acc-title">Dichte &amp; Scribbles</span>
+                                <span class="section-acc-right">
+                                    <span class="section-acc-meta" id="acc-meta-density">Standard · An</span>
+                                    <span class="section-acc-chevron">›</span>
+                                </span>
+                            </button>
+                            <div class="section-accordion-body">
+                                <div class="fine-control-block">
+                                    <div class="fine-control-label">Abstandsdichte</div>
+                                    <div class="widget-mode-pills" id="density-mode-pills" role="radiogroup" aria-label="Abstandsdichte">
+                                        <button type="button" class="widget-mode-pill" data-density-val="compact">Kompakt</button>
+                                        <button type="button" class="widget-mode-pill selected" data-density-val="normal">Standard</button>
+                                        <button type="button" class="widget-mode-pill" data-density-val="airy">Luftig</button>
+                                    </div>
+                                </div>
+                                <div class="setting-box-row" style="margin-top: 9px; background: var(--surface-card, var(--white));">
+                                    <label class="toggle-label-nowrap" for="scribblesEnabledCheck">
+                                        <input type="checkbox" id="scribblesEnabledCheck" checked>
+                                        <span>Hintergrund-Scribbles anzeigen</span>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+
                         <div class="section-accordion-card" data-acc-group="design">
                             <button type="button" class="section-accordion-btn" aria-expanded="false">
                                 <span class="section-acc-title">Form-Design</span>
@@ -710,7 +807,7 @@
                             <div class="section-accordion-body">
                                 <select id="styleModeSelect" class="harmony-select">
                                     <option value="classic" selected>Klassisch</option>
-                                    <option value="asymmetric">Asymmetrisch</option>
+                                    <option value="asymmetric">Asymmetrisch (CTAs &amp; Chips)</option>
                                 </select>
                                 <div class="slider-control" id="asymSliderWrap" style="display: none;">
                                     <label for="asymIntensitySlider">
@@ -724,14 +821,14 @@
 
                         <div class="section-accordion-card" data-acc-group="design" id="color-wheel-accordion-card">
                             <button type="button" class="section-accordion-btn" aria-expanded="false">
-                                <span class="section-acc-title">Farbharmonie</span>
+                                <span class="section-acc-title">Eigene Farben (Feintuning)</span>
                                 <span class="section-acc-right">
                                     <span class="color-mini-strip" aria-hidden="true">
                                         <span class="color-mini-dot dot-1"></span>
                                         <span class="color-mini-dot dot-2"></span>
                                         <span class="color-mini-dot dot-3"></span>
                                     </span>
-                                    <span class="section-acc-meta" id="acc-meta-color">44%</span>
+                                    <span class="section-acc-meta" id="acc-meta-color">Preset</span>
                                     <span class="section-acc-chevron">›</span>
                                 </span>
                             </button>
@@ -739,7 +836,7 @@
                                 <div class="palette-section">
                                     <div class="palette-section-head">
                                         <span>Harmonische Paletten</span>
-                                        <span class="palette-mode-tag" id="palette-mode-tag">Farbkreis</span>
+                                        <span class="palette-mode-tag" id="palette-mode-tag">Preset</span>
                                     </div>
                                     <div class="palette-picker-grid" id="palette-picker-grid"></div>
                                 </div>
@@ -764,7 +861,7 @@
 
                         <div class="section-accordion-card" data-acc-group="design" id="scribble-accordion-card">
                             <button type="button" class="section-accordion-btn" id="btn-toggle-scribble-accordion" aria-expanded="false">
-                                <span class="section-acc-title">Scribbles</span>
+                                <span class="section-acc-title">Scribble-Motive</span>
                                 <span class="section-acc-right">
                                     <span class="scribble-mini-strip" id="scribble-mini-strip"></span>
                                     <span class="section-acc-meta" id="scribble-accordion-meta">2/5 · 50%</span>
