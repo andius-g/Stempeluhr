@@ -1,5 +1,5 @@
 /* =========================================================
-   STEMPELUHR & WOCHENÜBERSICHT — DESIGN & LAYOUT (VERSION 2.1.8)
+   STEMPELUHR & WOCHENÜBERSICHT — DESIGN & LAYOUT (VERSION 2.1.9)
    ========================================================= */
 :root {
     --hue: 195;
@@ -13,17 +13,15 @@
     --subcard-bg: oklch(97% 0.024 calc(var(--hue-deg) + 120deg));
     --border-color: oklch(85% 0.032 var(--hue-deg));
 
-    --primary-light: oklch(calc(var(--lightness) + 21%) 0.20 calc(var(--hue-deg) - 10deg));
+    --primary-light: oklch(calc(var(--lightness) + 19%) 0.21 calc(var(--hue-deg) - 8deg));
     --primary-color: oklch(calc(var(--lightness) + 12%) 0.23 var(--hue-deg));
-    --primary-dark: oklch(calc(var(--lightness) + 2%) 0.24 calc(var(--hue-deg) + 10deg));
+    --primary-dark: oklch(calc(var(--lightness) + 3%) 0.23 calc(var(--hue-deg) + 8deg));
     --primary-hover: oklch(calc(var(--lightness) + 6%) 0.24 var(--hue-deg));
-    --primary-gradient: linear-gradient(135deg, var(--primary-light) 0%, var(--primary-color) 52%, var(--primary-dark) 100%);
 
-    --secondary-light: oklch(calc(var(--lightness) + 21%) 0.20 calc(var(--hue-deg) + 230deg));
+    --secondary-light: oklch(calc(var(--lightness) + 19%) 0.21 calc(var(--hue-deg) + 232deg));
     --secondary-color: oklch(calc(var(--lightness) + 12%) 0.23 calc(var(--hue-deg) + 240deg));
-    --secondary-dark: oklch(calc(var(--lightness) + 2%) 0.24 calc(var(--hue-deg) + 250deg));
+    --secondary-dark: oklch(calc(var(--lightness) + 3%) 0.23 calc(var(--hue-deg) + 248deg));
     --secondary-hover: oklch(calc(var(--lightness) + 6%) 0.24 calc(var(--hue-deg) + 240deg));
-    --secondary-gradient: linear-gradient(135deg, var(--secondary-light) 0%, var(--secondary-color) 52%, var(--secondary-dark) 100%);
 
     --white: #ffffff;
     --box-shadow: 0 4px 14px rgba(0, 0, 0, 0.07);
@@ -1747,40 +1745,172 @@ body.keypad-open .modal-content {
 }
 
 /* =========================================================
-   V2.1.8: FARBVERLÄUFE (AUFGESPLITTETE PRIMÄR-/SEKUNDÄRFARBEN)
+   V2.1.9: STARTBILDSCHIRM — FARBGLEICH MIT MENÜ & PALETTEN-FÄHIG
    ========================================================= */
+.welcome-overlay {
+    background:
+        radial-gradient(circle at 16% 14%, color-mix(in srgb, var(--primary-light) 18%, transparent) 0%, transparent 54%),
+        radial-gradient(circle at 86% 86%, color-mix(in srgb, var(--secondary-light) 16%, transparent) 0%, transparent 56%),
+        var(--bg-color);
+    color: var(--text-color);
+}
+.welcome-overlay .scatter-anim-wrap {
+    color: var(--primary-color);
+    opacity: var(--icon-alpha, 0.22);
+}
+.welcome-overlay .welcome-greeting {
+    color: var(--text-color);
+    text-shadow: none;
+}
+.welcome-overlay .welcome-date-sub {
+    color: var(--text-color);
+    opacity: 0.78;
+}
+.welcome-overlay .welcome-favicon-hero {
+    background: var(--white);
+    border: 2px solid var(--border-color);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.10);
+}
+.welcome-overlay .welcome-status-card {
+    background: var(--white);
+    border: 1.5px solid var(--border-color);
+    color: var(--text-color);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.06);
+}
+.welcome-overlay .welcome-status-card.is-stamped-in {
+    background: color-mix(in srgb, #16a34a 14%, var(--white));
+    border-color: color-mix(in srgb, #16a34a 42%, var(--border-color));
+    color: #14532d;
+}
+.welcome-overlay .welcome-status-card.is-stamped-out {
+    background: color-mix(in srgb, #d97706 14%, var(--white));
+    border-color: color-mix(in srgb, #d97706 42%, var(--border-color));
+    color: #78350f;
+}
+.welcome-overlay .welcome-status-card.is-finalized {
+    background: color-mix(in srgb, #7c3aed 14%, var(--white));
+    border-color: color-mix(in srgb, #7c3aed 40%, var(--border-color));
+    color: #4c1d95;
+}
+.welcome-overlay .btn-welcome-menu {
+    background: var(--subcard-bg);
+    border: 1.5px solid var(--border-color);
+    color: var(--text-color);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.06);
+}
+.welcome-overlay .welcome-big-clock {
+    color: var(--primary-dark);
+    text-shadow: none;
+}
+.welcome-overlay .welcome-menu-hint {
+    color: var(--text-color);
+    opacity: 0.82;
+}
+.welcome-overlay .nav-compass-hint {
+    color: var(--text-color);
+    opacity: 0.65;
+}
+.welcome-overlay .welcome-soll-widget {
+    background: var(--primary-dark);
+    border-color: color-mix(in srgb, var(--primary-light) 45%, transparent);
+    color: #ffffff;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.14);
+}
+.welcome-overlay .wsw-badge {
+    background: rgba(255, 255, 255, 0.20);
+    color: #ffffff;
+}
+.welcome-overlay .welcome-pause-widget {
+    background: var(--primary-light);
+    border-color: color-mix(in srgb, var(--primary-dark) 25%, transparent);
+    color: #ffffff;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.14);
+}
+.welcome-overlay .welcome-pause-widget.is-warner-45 {
+    background: var(--secondary-light);
+    border-color: color-mix(in srgb, var(--secondary-dark) 30%, transparent);
+    color: #ffffff;
+}
+.welcome-overlay .welcome-pause-widget.is-warner-45 .wpw-badge {
+    background: rgba(255, 255, 255, 0.22);
+    color: #ffffff;
+}
+.welcome-overlay .welcome-pause-widget.is-warner-10h {
+    background: var(--secondary-dark);
+    border-color: rgba(255, 255, 255, 0.34);
+    color: #ffffff;
+}
+.welcome-overlay .welcome-pause-widget.is-warner-10h .wpw-badge {
+    background: rgba(255, 255, 255, 0.22);
+    color: #ffffff;
+}
+.welcome-overlay .welcome-pause-widget.is-over-10h {
+    background: #b91c1c;
+    border-color: rgba(255, 200, 200, 0.7);
+    box-shadow: 0 8px 22px rgba(185, 28, 28, 0.35);
+}
+.welcome-overlay.is-farewell-sleep .welcome-greeting,
+.welcome-overlay.is-farewell-sleep .welcome-date-sub,
+.welcome-overlay.is-farewell-sleep .welcome-farewell-saldo,
+.welcome-overlay.is-farewell-sleep .welcome-wake-hint {
+    color: #ffffff;
+}
+.wpw-sub-preview {
+    width: 100%;
+    margin-top: 3px;
+    padding-top: 4px;
+    border-top: 1px solid rgba(255, 255, 255, 0.22);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.72em;
+    font-weight: 700;
+    color: rgba(255, 255, 255, 0.94);
+    font-variant-numeric: tabular-nums;
+}
+
+/* =========================================================
+   V2.1.9: FLACHE FARBVARIATIONEN (HELL / DUNKEL IM WECHSEL)
+   ========================================================= */
+/* Start-Action-Buttons: flache Primär- / Sekundärfarbe ohne Verlauf */
 .btn-welcome-action {
-    background: var(--primary-gradient);
+    background: var(--primary-color);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.18);
 }
 .btn-welcome-action.mode-go {
-    background: var(--secondary-gradient);
+    background: var(--secondary-color);
 }
-.tab-btn,
-.settings-btn,
-.btn-now,
-.settings-save,
-.widget-mode-pill.selected,
-.day-status-chip.selected,
-.scribble-svg-chip.selected,
-.kg-pill.pill-start .kg-pill-tag,
-.status-badge-pill[data-status="work"] {
-    background: var(--primary-gradient);
-}
-.kg-pill.pill-end .kg-pill-tag,
-.kp-key.kp-enter,
-.status-badge-pill[data-status="vacation"],
-.backup-status-pill.is-due {
-    background: var(--secondary-gradient);
-}
-.top-header-card {
-    background: linear-gradient(135deg, var(--subcard-bg) 0%, var(--card-bg) 100%);
-}
-.feature-section {
-    background: linear-gradient(165deg, var(--subcard-bg) 0%, var(--card-bg) 100%);
-}
-.output-decimal {
-    background: linear-gradient(160deg, var(--white) 0%, var(--subcard-bg) 100%);
-}
+
+/* Header-Buttons nebeneinander: links hell, rechts dunkel */
+#btn-toggle-view { background-color: var(--primary-light); }
+#btn-settings { background-color: var(--primary-dark); }
+
+/* Backup-Buttons nebeneinander: links hell, rechts dunkel */
+#btn-export-backup { background-color: var(--primary-light); color: var(--white); border-color: var(--primary-light); }
+#btn-import-backup { background-color: var(--primary-dark); color: var(--white); border-color: var(--primary-dark); }
+
+/* Wochenend-Quick-Buttons nebeneinander: links hell, rechts dunkel */
+#btn-quick-sat { background-color: var(--primary-light); color: var(--white); border-color: var(--primary-light); }
+#btn-quick-sun { background-color: var(--primary-dark); color: var(--white); border-color: var(--primary-dark); }
+
+/* Menü-Navigationskarten untereinander: abwechselnd hell / dunkel */
+.settings-nav-card:nth-child(4n + 1) .settings-nav-icon { background-color: var(--primary-light); color: var(--white); }
+.settings-nav-card:nth-child(4n + 2) .settings-nav-icon { background-color: var(--primary-dark); color: var(--white); }
+.settings-nav-card:nth-child(4n + 3) .settings-nav-icon { background-color: var(--secondary-light); color: var(--white); }
+.settings-nav-card:nth-child(4n + 4) .settings-nav-icon { background-color: var(--secondary-dark); color: var(--white); }
+
+/* Kommen-/Gehen-Blöcke untereinander: abwechselnd hell / dunkel */
+.clock-block-row:nth-child(odd) .kg-pill.pill-start .kg-pill-tag { background-color: var(--primary-light); }
+.clock-block-row:nth-child(even) .kg-pill.pill-start .kg-pill-tag { background-color: var(--primary-dark); }
+.clock-block-row:nth-child(odd) .kg-pill.pill-end .kg-pill-tag { background-color: var(--secondary-light); }
+.clock-block-row:nth-child(even) .kg-pill.pill-end .kg-pill-tag { background-color: var(--secondary-dark); }
+
+/* Wochenansicht Arbeit-Badges untereinander: abwechselnd hell / dunkel */
+.week-row:nth-child(odd) .status-badge-pill[data-status="work"] { background-color: var(--primary-light); }
+.week-row:nth-child(even) .status-badge-pill[data-status="work"] { background-color: var(--primary-dark); }
+.week-row:nth-child(odd) .status-badge-pill[data-status="vacation"] { background-color: var(--secondary-light); }
+.week-row:nth-child(even) .status-badge-pill[data-status="vacation"] { background-color: var(--secondary-dark); }
 
 /* 5-Punkte-Vorschau (Text + Primär hell/dunkel + Sekundär hell/dunkel) */
 .dot-2a { background-color: var(--primary-light); }
@@ -1789,42 +1919,11 @@ body.keypad-open .modal-content {
 .dot-3b { background-color: var(--secondary-dark); }
 
 /* =========================================================
-   V2.1.8: 10-STUNDEN-WARNER (STARTSEITE)
-   ========================================================= */
-.welcome-pause-widget.is-warner-10h {
-    background: linear-gradient(135deg, rgba(148, 28, 36, 0.78) 0%, rgba(104, 14, 22, 0.84) 100%);
-    border-color: rgba(255, 162, 162, 0.58);
-}
-.welcome-pause-widget.is-warner-10h .wpw-badge {
-    background: rgba(255, 138, 138, 0.28);
-    color: #ffe2e2;
-}
-.welcome-pause-widget.is-over-10h {
-    background: linear-gradient(135deg, rgba(178, 20, 28, 0.88) 0%, rgba(122, 10, 18, 0.92) 100%);
-    border-color: rgba(255, 192, 192, 0.78);
-    box-shadow: 0 10px 26px rgba(178, 20, 28, 0.42);
-}
-.wpw-sub-preview {
-    width: 100%;
-    margin-top: 3px;
-    padding-top: 4px;
-    border-top: 1px solid rgba(255, 255, 255, 0.18);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    font-size: 0.72em;
-    font-weight: 700;
-    color: rgba(255, 232, 232, 0.94);
-    font-variant-numeric: tabular-nums;
-}
-
-/* =========================================================
-   V2.1.8: TAGESSEITE — EINKLAPPBARE PAUSEN- & 10H-ÜBERSICHT
+   V2.1.9: TAGESSEITE — 4 KOMPAKTE HARMONIE-PILLEN (EINKLAPPBAR)
    ========================================================= */
 .day-pause-overview-card {
     margin-top: 12px;
-    background: linear-gradient(160deg, var(--white) 0%, var(--subcard-bg) 100%);
+    background-color: var(--subcard-bg);
     border: 1px solid var(--border-color);
     border-radius: var(--radius-subcard);
     overflow: hidden;
@@ -1881,127 +1980,53 @@ body.keypad-open .modal-content {
 }
 .day-pause-overview-body {
     display: none;
-    padding: 0 12px 12px;
+    padding: 8px 12px 12px;
     border-top: 1px solid var(--border-color);
 }
 .day-pause-overview-card.is-open .day-pause-overview-body {
     display: block;
 }
 .dpo-empty-hint {
-    padding-top: 10px;
+    padding: 4px 0;
     font-size: 0.8em;
     opacity: 0.72;
     text-align: center;
 }
-.dpo-section-label {
-    font-size: 0.72em;
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 0.4px;
-    opacity: 0.68;
-    margin: 9px 0 6px;
-}
-.dpo-section-label-warners {
-    margin-top: 11px;
-}
-.dpo-zones-list {
+.dpo-pills-stack {
     display: flex;
     flex-direction: column;
-    gap: 5px;
+    gap: 7px;
 }
-.dpo-zone-row {
+.dpo-pill {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
-    padding: 6px 9px;
-    border-radius: 9px;
-    background: var(--bg-color);
-    border: 1px solid transparent;
-    font-size: 0.8em;
-}
-.dpo-zone-row.is-active {
-    border-color: var(--primary-color);
-    background: var(--white);
-    box-shadow: 0 1px 6px rgba(0, 0, 0, 0.06);
-}
-.dpo-zone-row.is-active-danger {
-    border-color: #d63638;
-    background: #fff4f4;
-    color: #8a161b;
-}
-.dpo-zone-name {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
+    gap: 10px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    color: #ffffff;
+    font-size: 0.84em;
     font-weight: 700;
+    transition: transform 0.14s ease, box-shadow 0.16s ease;
 }
-.dpo-zone-time {
-    font-variant-numeric: tabular-nums;
-    font-weight: 700;
-    opacity: 0.9;
+.dpo-pill-none { background-color: var(--primary-light); }
+.dpo-pill-30   { background-color: var(--primary-dark); }
+.dpo-pill-45   { background-color: var(--secondary-light); }
+.dpo-pill-10h  { background-color: var(--secondary-dark); }
+.dpo-pill.is-active {
+    box-shadow: 0 0 0 2px var(--white), 0 0 0 4px var(--text-color);
+}
+.dpo-pill-label {
     white-space: nowrap;
 }
-.dpo-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    flex-shrink: 0;
-}
-.dpo-dot.dot-none { background: #2e9e66; }
-.dpo-dot.dot-30 { background: var(--primary-color); }
-.dpo-dot.dot-45 { background: #d97706; }
-.dpo-dot.dot-10h { background: #d63638; }
-
-.dpo-warners-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 6px;
-}
-.dpo-warner-chip {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 2px;
-    padding: 7px 4px;
-    border-radius: 10px;
-    background: var(--bg-color);
-    border: 1.5px solid var(--border-color);
-    text-align: center;
-}
-.dpo-warner-chip.is-w30 { border-color: color-mix(in srgb, var(--primary-color) 45%, var(--border-color)); }
-.dpo-warner-chip.is-w45 { border-color: rgba(217, 119, 6, 0.45); }
-.dpo-warner-chip.is-w10h { border-color: rgba(214, 54, 56, 0.5); }
-.dpo-warner-chip.is-reached {
-    opacity: 0.58;
-}
-.dpo-warner-chip.is-current {
-    background: var(--white);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-}
-.dpo-warner-chip.is-w10h.is-reached {
-    opacity: 1;
-    background: #fff2f2;
-    border-color: #d63638;
-    color: #9b161c;
-}
-.dpo-w-label {
-    font-size: 0.7em;
-    font-weight: 800;
-    text-transform: uppercase;
-    letter-spacing: 0.25px;
-    opacity: 0.78;
-}
-.dpo-w-time {
-    font-size: 0.8em;
-    font-weight: 800;
+.dpo-pill-time {
     font-variant-numeric: tabular-nums;
     letter-spacing: 0.2px;
+    white-space: nowrap;
 }
 
 /* =========================================================
-   V2.1.8: HARMONISCHE FARBPALETTEN IM DESIGN-MENÜ
+   V2.1.9: HARMONISCHE FARBPALETTEN IM DESIGN-MENÜ
    ========================================================= */
 .palette-section {
     width: 100%;

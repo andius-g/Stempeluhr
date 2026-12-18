@@ -1,23 +1,23 @@
 <!DOCTYPE html>
 <!-- =========================================================
-     STEMPELUHR & WOCHENÜBERSICHT — VERSION 2.1.8
+     STEMPELUHR & WOCHENÜBERSICHT — VERSION 2.1.9
      ========================================================= -->
 <html lang="de">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" id="meta-theme-color" content="#f4ecf3">
-    <title>Stempeluhr & Wochenübersicht (v2.1.8)</title>
+    <title>Stempeluhr & Wochenübersicht (v2.1.9)</title>
 
     <link rel="manifest" id="app-manifest-link" href="./manifest.json">
     <link rel="icon" id="fav-32" type="image/png" sizes="32x32" href="./favicon_32.png">
     <link rel="icon" id="fav-192" type="image/png" sizes="192x192" href="./favicon_192.png">
     <link rel="icon" id="fav-base" href="./favicon_192.png" type="image/png">
     <link rel="apple-touch-icon" id="fav-apple" sizes="180x180" href="./favicon_180.png">
-    <link rel="stylesheet" href="./styles.css?v=218">
+    <link rel="stylesheet" href="./styles.css?v=219">
 
     <script>
-        const APP_VERSION = "2.1.8";
+        const APP_VERSION = "2.1.9";
         window.HARMONY_PALETTES = [
             {
                 id: "ocean",
@@ -165,12 +165,12 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="Stempeluhr">
 
-    <script src="./scribbles.js?v=218" defer></script>
-    <script src="./holidays-nds.js?v=218" defer></script>
-    <script src="./phrases.js?v=218" defer></script>
-    <script src="./pdf-export.js?v=218" defer></script>
-    <script src="./keypad.js?v=218" defer></script>
-    <script src="./app.js?v=218" defer></script>
+    <script src="./scribbles.js?v=219" defer></script>
+    <script src="./holidays-nds.js?v=219" defer></script>
+    <script src="./phrases.js?v=219" defer></script>
+    <script src="./pdf-export.js?v=219" defer></script>
+    <script src="./keypad.js?v=219" defer></script>
+    <script src="./app.js?v=219" defer></script>
 </head>
 <body>
     <div class="edge-bg-layer" id="edge-bg-layer"></div>
@@ -319,41 +319,22 @@
                         </button>
                         <div class="day-pause-overview-body" id="day-pause-overview-body">
                             <div class="dpo-empty-hint" id="dpo-empty-hint">Erst nach dem Einstempeln verfügbar.</div>
-                            <div class="dpo-content" id="dpo-content" style="display: none;">
-                                <div class="dpo-section-label">Pausenbereiche</div>
-                                <div class="dpo-zones-list">
-                                    <div class="dpo-zone-row" id="dpo-zone-0">
-                                        <span class="dpo-zone-name"><span class="dpo-dot dot-none"></span>Keine Pause</span>
-                                        <span class="dpo-zone-time" id="dpo-time-none">bis --:--:--</span>
-                                    </div>
-                                    <div class="dpo-zone-row" id="dpo-zone-30">
-                                        <span class="dpo-zone-name"><span class="dpo-dot dot-30"></span>30 Min Pause</span>
-                                        <span class="dpo-zone-time" id="dpo-time-30">--:--:-- – --:--:--</span>
-                                    </div>
-                                    <div class="dpo-zone-row" id="dpo-zone-45">
-                                        <span class="dpo-zone-name"><span class="dpo-dot dot-45"></span>45 Min Pause</span>
-                                        <span class="dpo-zone-time" id="dpo-time-45">--:--:-- – --:--:--</span>
-                                    </div>
-                                    <div class="dpo-zone-row" id="dpo-zone-10h">
-                                        <span class="dpo-zone-name"><span class="dpo-dot dot-10h"></span>10h-Überschreitung</span>
-                                        <span class="dpo-zone-time" id="dpo-time-10h">ab --:--:--</span>
-                                    </div>
+                            <div class="dpo-pills-stack" id="dpo-content" style="display: none;">
+                                <div class="dpo-pill dpo-pill-none" id="dpo-zone-0">
+                                    <span class="dpo-pill-label">Keine Pause</span>
+                                    <span class="dpo-pill-time" id="dpo-time-none">bis --:--:--</span>
                                 </div>
-
-                                <div class="dpo-section-label dpo-section-label-warners">Die 3 Warner</div>
-                                <div class="dpo-warners-grid">
-                                    <div class="dpo-warner-chip is-w30" id="dpo-warner-30">
-                                        <span class="dpo-w-label">30-Min</span>
-                                        <strong class="dpo-w-time" id="dpo-w-time-30">--:--:--</strong>
-                                    </div>
-                                    <div class="dpo-warner-chip is-w45" id="dpo-warner-45">
-                                        <span class="dpo-w-label">45-Min</span>
-                                        <strong class="dpo-w-time" id="dpo-w-time-45">--:--:--</strong>
-                                    </div>
-                                    <div class="dpo-warner-chip is-w10h" id="dpo-warner-10h">
-                                        <span class="dpo-w-label">10-Std</span>
-                                        <strong class="dpo-w-time" id="dpo-w-time-10h">--:--:--</strong>
-                                    </div>
+                                <div class="dpo-pill dpo-pill-30" id="dpo-zone-30">
+                                    <span class="dpo-pill-label">30 Min Pause</span>
+                                    <span class="dpo-pill-time" id="dpo-time-30">ab --:--:--</span>
+                                </div>
+                                <div class="dpo-pill dpo-pill-45" id="dpo-zone-45">
+                                    <span class="dpo-pill-label">45 Min Pause</span>
+                                    <span class="dpo-pill-time" id="dpo-time-45">ab --:--:--</span>
+                                </div>
+                                <div class="dpo-pill dpo-pill-10h" id="dpo-zone-10h">
+                                    <span class="dpo-pill-label">10 Stunden</span>
+                                    <span class="dpo-pill-time" id="dpo-time-10h">ab --:--:--</span>
                                 </div>
                             </div>
                         </div>

@@ -99,7 +99,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const applyKeyboardModeToInputs = () => keypad.applyModeToInputs();
 
     const versionLabelEl = document.getElementById("app-version-label");
-    if (versionLabelEl) versionLabelEl.textContent = `Version ${typeof APP_VERSION !== "undefined" ? APP_VERSION : "2.1.8"}`;
+    if (versionLabelEl) versionLabelEl.textContent = `Version ${typeof APP_VERSION !== "undefined" ? APP_VERSION : "2.1.9"}`;
 
     const liveTimeEl = document.getElementById("live-clock-time");
     const liveDayEl = document.getElementById("live-clock-day");
@@ -1333,7 +1333,7 @@ document.addEventListener("DOMContentLoaded", () => {
         welcomeActionMode = targetMode;
         syncActionButtonVisuals();
 
-        if (metaThemeColor && typeof window.hslToHex === "function") metaThemeColor.setAttribute("content", window.hslToHex(appHue, 44, 22));
+        applyThemeColors(appHue, appLightness);
 
         updateWelcomeGreetingText();
         updateStampStatusUI();
@@ -1968,8 +1968,9 @@ document.addEventListener("DOMContentLoaded", () => {
                     <span class="palette-chip-name">${escapeHtml(pal.name)}</span>
                     <span class="palette-swatches" aria-hidden="true">
                         <span class="palette-swatch" style="background:${pal.bg}"></span>
-                        <span class="palette-swatch" style="background:linear-gradient(135deg,${pal.primaryLight},${pal.primaryDark})"></span>
-                        <span class="palette-swatch" style="background:linear-gradient(135deg,${pal.secondaryLight},${pal.secondaryDark})"></span>
+                        <span class="palette-swatch" style="background:${pal.primaryLight}"></span>
+                        <span class="palette-swatch" style="background:${pal.primaryDark}"></span>
+                        <span class="palette-swatch" style="background:${pal.secondaryLight}"></span>
                     </span>
                 `;
                 btn.addEventListener("click", () => {
@@ -2255,16 +2256,10 @@ document.addEventListener("DOMContentLoaded", () => {
     const dpoTime30 = document.getElementById("dpo-time-30");
     const dpoTime45 = document.getElementById("dpo-time-45");
     const dpoTime10h = document.getElementById("dpo-time-10h");
-    const dpoWTime30 = document.getElementById("dpo-w-time-30");
-    const dpoWTime45 = document.getElementById("dpo-w-time-45");
-    const dpoWTime10h = document.getElementById("dpo-w-time-10h");
     const dpoZone0 = document.getElementById("dpo-zone-0");
     const dpoZone30 = document.getElementById("dpo-zone-30");
     const dpoZone45 = document.getElementById("dpo-zone-45");
     const dpoZone10h = document.getElementById("dpo-zone-10h");
-    const dpoWarner30 = document.getElementById("dpo-warner-30");
-    const dpoWarner45 = document.getElementById("dpo-warner-45");
-    const dpoWarner10h = document.getElementById("dpo-warner-10h");
 
     if (dayPauseOverviewCard && btnToggleDayPauseOverview) {
         const savedOpen = storageGet("dayPauseOverviewOpen") === "true";
@@ -2305,45 +2300,28 @@ document.addEventListener("DOMContentLoaded", () => {
         else if (presVal >= PAUSE_45_THRESHOLD_SECS) activeZone = "45";
         else if (presVal >= PAUSE_30_THRESHOLD_SECS) activeZone = "30";
 
-        const sig = `${bounds.limit30SafeTime}|${bounds.limit45SafeTime}|${bounds.limit10hSafeTime}|${activeZone}`;
+        const sig = `${bounds.limit30SafeTime}|${bounds.limit30Time}|${bounds.limit45Time}|${bounds.limit10hTime}|${activeZone}`;
         if (sig === lastDpoSignature) return;
         lastDpoSignature = sig;
 
         if (dpoEmptyHint) dpoEmptyHint.style.display = "none";
-        if (dpoContent) dpoContent.style.display = "block";
+        if (dpoContent) dpoContent.style.display = "flex";
 
         if (dpoTimeNone) dpoTimeNone.textContent = `bis ${bounds.limit30SafeTime}`;
-        if (dpoTime30) dpoTime30.textContent = `${bounds.limit30Time} – ${bounds.limit45SafeTime}`;
-        if (dpoTime45) dpoTime45.textContent = `${bounds.limit45Time} – ${bounds.limit10hSafeTime}`;
+        if (dpoTime30) dpoTime30.textContent = `ab ${bounds.limit30Time}`;
+        if (dpoTime45) dpoTime45.textContent = `ab ${bounds.limit45Time}`;
         if (dpoTime10h) dpoTime10h.textContent = `ab ${bounds.limit10hTime}`;
-
-        if (dpoWTime30) dpoWTime30.textContent = bounds.limit30SafeTime;
-        if (dpoWTime45) dpoWTime45.textContent = bounds.limit45SafeTime;
-        if (dpoWTime10h) dpoWTime10h.textContent = bounds.limit10hSafeTime;
 
         const zoneMetaLabels = { none: "Keine Pause", "30": "30m Pause", "45": "45m Pause", "10h": "> 10h!" };
         if (dpoMetaBadge) dpoMetaBadge.textContent = zoneMetaLabels[activeZone] || "—";
 
         [dpoZone0, dpoZone30, dpoZone45, dpoZone10h].forEach(el => {
-            if (el) el.classList.remove("is-active", "is-active-danger");
+            if (el) el.classList.remove("is-active");
         });
         if (activeZone === "none" && dpoZone0) dpoZone0.classList.add("is-active");
         else if (activeZone === "30" && dpoZone30) dpoZone30.classList.add("is-active");
         else if (activeZone === "45" && dpoZone45) dpoZone45.classList.add("is-active");
-        else if (activeZone === "10h" && dpoZone10h) dpoZone10h.classList.add("is-active", "is-active-danger");
-
-        if (dpoWarner30) {
-            dpoWarner30.classList.toggle("is-current", activeZone === "none");
-            dpoWarner30.classList.toggle("is-reached", activeZone !== "none");
-        }
-        if (dpoWarner45) {
-            dpoWarner45.classList.toggle("is-current", activeZone === "30");
-            dpoWarner45.classList.toggle("is-reached", activeZone === "45" || activeZone === "10h");
-        }
-        if (dpoWarner10h) {
-            dpoWarner10h.classList.toggle("is-current", activeZone === "45");
-            dpoWarner10h.classList.toggle("is-reached", activeZone === "10h");
-        }
+        else if (activeZone === "10h" && dpoZone10h) dpoZone10h.classList.add("is-active");
     }
 
     function checkPauseNotifications() {
