@@ -1,127 +1,23 @@
 <!DOCTYPE html>
 <!-- =========================================================
-     STEMPELUHR & WOCHENÜBERSICHT — VERSION 2.2.0
+     STEMPELUHR & WOCHENÜBERSICHT — VERSION 2.2.1
      ========================================================= -->
-<html lang="de" data-preset="ocean-soft" data-density="normal">
+<html lang="de" data-theme="light" data-density="normal">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" id="meta-theme-color" content="#eef4f7">
-    <title>Stempeluhr & Wochenübersicht (v2.2.0)</title>
+    <title>Stempeluhr & Wochenübersicht (v2.2.1)</title>
 
     <link rel="manifest" id="app-manifest-link" href="./manifest.json">
     <link rel="icon" id="fav-32" type="image/png" sizes="32x32" href="./favicon_32.png">
     <link rel="icon" id="fav-192" type="image/png" sizes="192x192" href="./favicon_192.png">
     <link rel="icon" id="fav-base" href="./favicon_192.png" type="image/png">
     <link rel="apple-touch-icon" id="fav-apple" sizes="180x180" href="./favicon_180.png">
-    <link rel="stylesheet" href="./styles.css?v=220">
+    <link rel="stylesheet" href="./styles.css?v=221">
 
     <script>
-        const APP_VERSION = "2.2.0";
-        window.STYLE_PRESETS = [
-            {
-                id: "ocean-soft",
-                name: "Ozean / Soft Utility",
-                subtitle: "Ruhig & alltagstauglich",
-                metaHex: "#eef4f7",
-                swatches: ["#eef4f7", "#ffffff", "#157ca6", "#d9653b"]
-            },
-            {
-                id: "dark-oled",
-                name: "Dark / OLED Slate",
-                subtitle: "Augenschonend dunkel",
-                metaHex: "#0c1118",
-                swatches: ["#0c1118", "#161f2c", "#38bdf8", "#f59e0b"]
-            },
-            {
-                id: "bento-minimal",
-                name: "Bento Minimal",
-                subtitle: "Clean & zahlenfokussiert",
-                metaHex: "#f5f6f8",
-                swatches: ["#f5f6f8", "#ffffff", "#1f2937", "#4f46e5"]
-            },
-            {
-                id: "warm-paper",
-                name: "Warm Editorial / Paper",
-                subtitle: "Creme & Notizbuch-Look",
-                metaHex: "#f7f3ea",
-                swatches: ["#f7f3ea", "#fffdf8", "#8f4f2b", "#3c6e60"]
-            },
-            {
-                id: "neobrutalism",
-                name: "Neobrutalism",
-                subtitle: "Harte Kanten & Retro",
-                metaHex: "#fff7d6",
-                swatches: ["#fff7d6", "#ffffff", "#ff5e3a", "#2563eb"]
-            },
-            {
-                id: "glass-frosted",
-                name: "Glass / Frosted",
-                subtitle: "Milchglas & Soft-Blur",
-                metaHex: "#e8f0f8",
-                swatches: ["#e8f0f8", "#f5f9ff", "#2563eb", "#0ea5a4"]
-            }
-        ];
-
-        window.HARMONY_PALETTES = [
-            {
-                id: "ocean",
-                name: "Ozean",
-                bg: "#edf5f8", cardBg: "#dfeef3", subcardBg: "#f5fafc", border: "#c5dce5", text: "#163b4d", metaHex: "#edf5f8",
-                primaryLight: "#2ea7cf", primary: "#127ca6", primaryDark: "#0b5779", primaryHover: "#0e678c",
-                secondaryLight: "#f08c63", secondary: "#d9633a", secondaryDark: "#ab4221", secondaryHover: "#c2522c"
-            },
-            {
-                id: "sage",
-                name: "Salbei",
-                bg: "#f0f5f0", cardBg: "#e1ece2", subcardBg: "#f6faf6", border: "#c6d9c8", text: "#1f3d2b", metaHex: "#f0f5f0",
-                primaryLight: "#4ea877", primary: "#2e7d55", primaryDark: "#1d5a3b", primaryHover: "#266b48",
-                secondaryLight: "#df9d52", secondary: "#be762b", secondaryDark: "#8f5318", secondaryHover: "#a86622"
-            },
-            {
-                id: "sunset",
-                name: "Sonnenuntergang",
-                bg: "#fcf1ec", cardBg: "#f7e2d9", subcardBg: "#fff7f4", border: "#e8c8ba", text: "#4f251b", metaHex: "#fcf1ec",
-                primaryLight: "#ef7b57", primary: "#d95130", primaryDark: "#a83318", primaryHover: "#c14223",
-                secondaryLight: "#a66bd6", secondary: "#7c42b0", secondaryDark: "#572882", secondaryHover: "#6b369c"
-            },
-            {
-                id: "berry",
-                name: "Rosé & Beere",
-                bg: "#f9eff4", cardBg: "#f1dfea", subcardBg: "#fdf6fa", border: "#dfc2d3", text: "#4d1d38", metaHex: "#f9eff4",
-                primaryLight: "#dc5c94", primary: "#b8326d", primaryDark: "#8a1e4e", primaryHover: "#a1285d",
-                secondaryLight: "#53a4b5", secondary: "#2c7c8e", secondaryDark: "#1b5867", secondaryHover: "#246a7a"
-            },
-            {
-                id: "lavender",
-                name: "Lavendel",
-                bg: "#f3f0fa", cardBg: "#e6e0f5", subcardBg: "#f9f7fd", border: "#cfc4e8", text: "#2f2254", metaHex: "#f3f0fa",
-                primaryLight: "#8a70e0", primary: "#6246c2", primaryDark: "#452c96", primaryHover: "#5439ad",
-                secondaryLight: "#e3846b", secondary: "#c75e44", secondaryDark: "#993f29", secondaryHover: "#b34f37"
-            },
-            {
-                id: "terracotta",
-                name: "Sand & Lehm",
-                bg: "#f8f3ec", cardBg: "#efe5d8", subcardBg: "#fcf9f5", border: "#decbb6", text: "#47311f", metaHex: "#f8f3ec",
-                primaryLight: "#d68255", primary: "#b55d32", primaryDark: "#873f1c", primaryHover: "#9e4e27",
-                secondaryLight: "#5c9e8d", secondary: "#377868", secondaryDark: "#22574a", secondaryHover: "#2d6859"
-            },
-            {
-                id: "nordic",
-                name: "Nordic",
-                bg: "#eef2f6", cardBg: "#e0e7ef", subcardBg: "#f6f8fb", border: "#c7d2df", text: "#1e2e42", metaHex: "#eef2f6",
-                primaryLight: "#5d84b8", primary: "#395e91", primaryDark: "#24406b", primaryHover: "#2f507e",
-                secondaryLight: "#59a89d", secondary: "#328076", secondaryDark: "#1f5c54", secondaryHover: "#296e65"
-            },
-            {
-                id: "golden",
-                name: "Goldstunde",
-                bg: "#faf5e9", cardBg: "#f2e8d0", subcardBg: "#fdfbf4", border: "#e0d0ad", text: "#453314", metaHex: "#faf5e9",
-                primaryLight: "#dea035", primary: "#bd7c13", primaryDark: "#8f5908", primaryHover: "#a66b0e",
-                secondaryLight: "#5482b8", secondary: "#315b8f", secondaryDark: "#1e3e69", secondaryHover: "#284d7b"
-            }
-        ];
-
+        const APP_VERSION = "2.2.1";
         window.hslToHex = function(h, s, l) {
             h = ((h % 360) + 360) % 360;
             s /= 100; l /= 100;
@@ -152,67 +48,49 @@
         };
 
         (function() {
-            let h = 195, l = 44, styleMode = "classic", rawIntensity = 55, savedIconTheme = "blue";
-            let colorMode = "preset", paletteId = "", presetId = "ocean-soft", density = "normal", scribblesEnabled = true;
+            let h = 195, l = 44, darkLevel = 12, themeMode = "light";
+            let styleMode = "classic", rawIntensity = 55, savedIconTheme = "blue";
+            let density = "normal", scribblesEnabled = true;
             try {
                 const ph = parseInt(localStorage.getItem("appHue"), 10);
                 if (!isNaN(ph)) h = ph;
                 const pl = parseInt(localStorage.getItem("appLightness"), 10);
                 if (!isNaN(pl)) l = pl;
+                const pd = parseInt(localStorage.getItem("appDarkLevel"), 10);
+                if (!isNaN(pd)) darkLevel = pd;
+                const savedTheme = localStorage.getItem("appThemeMode");
+                if (savedTheme === "dark" || localStorage.getItem("appThemePreset") === "dark-oled") themeMode = "dark";
                 if (localStorage.getItem("appStyleMode") === "asymmetric") styleMode = "asymmetric";
                 const pi = parseInt(localStorage.getItem("appAsymIntensity"), 10);
                 if (!isNaN(pi)) rawIntensity = pi;
                 if (localStorage.getItem("appIconTheme") === "rose") savedIconTheme = "rose";
-                const savedColorMode = localStorage.getItem("appColorMode");
-                if (savedColorMode === "palette" || savedColorMode === "wheel" || savedColorMode === "preset") {
-                    colorMode = savedColorMode;
-                }
-                paletteId = localStorage.getItem("appPaletteId") || "";
-                const savedPreset = localStorage.getItem("appThemePreset");
-                if (savedPreset && window.STYLE_PRESETS.some(p => p.id === savedPreset)) presetId = savedPreset;
                 const savedDensity = localStorage.getItem("appDensity");
                 if (savedDensity === "compact" || savedDensity === "normal" || savedDensity === "airy") density = savedDensity;
                 if (localStorage.getItem("appScribblesEnabled") === "false") scribblesEnabled = false;
             } catch (e) {}
 
             const light = Math.min(66, Math.max(28, l));
+            const darkPct = Math.min(100, Math.max(0, darkLevel));
             const intensity = Math.min(100, Math.max(0, rawIntensity));
             const root = document.documentElement;
             root.setAttribute("data-style", styleMode);
-            root.setAttribute("data-preset", presetId);
+            root.setAttribute("data-theme", themeMode);
             root.setAttribute("data-density", density);
             root.setAttribute("data-scribbles", scribblesEnabled ? "on" : "off");
-            root.setAttribute("data-color-mode", colorMode);
             root.style.setProperty('--hue', h);
             root.style.setProperty('--lightness', light + '%');
             root.style.setProperty('--asym-intensity', (intensity / 100).toFixed(3));
 
             const meta = document.getElementById("meta-theme-color");
-            const presetObj = window.STYLE_PRESETS.find(p => p.id === presetId) || window.STYLE_PRESETS[0];
-            const pal = colorMode === "palette" ? window.HARMONY_PALETTES.find(p => p.id === paletteId) : null;
-            if (pal) {
-                root.style.setProperty('--text-color', pal.text);
-                root.style.setProperty('--bg-color', pal.bg);
-                root.style.setProperty('--card-bg', pal.cardBg);
-                root.style.setProperty('--subcard-bg', pal.subcardBg);
-                root.style.setProperty('--border-color', pal.border);
-                root.style.setProperty('--primary-light', pal.primaryLight);
-                root.style.setProperty('--primary-color', pal.primary);
-                root.style.setProperty('--primary-dark', pal.primaryDark);
-                root.style.setProperty('--primary-hover', pal.primaryHover);
-                root.style.setProperty('--secondary-light', pal.secondaryLight);
-                root.style.setProperty('--secondary-color', pal.secondary);
-                root.style.setProperty('--secondary-dark', pal.secondaryDark);
-                root.style.setProperty('--secondary-hover', pal.secondaryHover);
-                root.style.backgroundColor = pal.bg;
-                if (meta) meta.setAttribute("content", pal.metaHex);
-            } else if (colorMode === "wheel") {
-                const bgHex = window.hslToHex(h + 120, 42, 95);
-                root.style.backgroundColor = `oklch(96% 0.028 ${(h + 120) % 360}deg)`;
+            if (themeMode === "dark") {
+                const bgL = Math.round((darkPct / 100) * 24); // 0% (Tiefschwarz) -> 24% (Gräulich)
+                const bgHex = window.hslToHex(h, 14, bgL);
+                root.style.backgroundColor = bgHex;
                 if (meta) meta.setAttribute("content", bgHex);
             } else {
-                root.style.backgroundColor = presetObj.metaHex;
-                if (meta) meta.setAttribute("content", presetObj.metaHex);
+                const bgHex = window.hslToHex(h + 120, 42, 95);
+                root.style.backgroundColor = `oklch(96% 0.026 ${(h + 120) % 360}deg)`;
+                if (meta) meta.setAttribute("content", bgHex);
             }
 
             window.applyAppIconTheme(savedIconTheme);
@@ -226,12 +104,12 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="Stempeluhr">
 
-    <script src="./scribbles.js?v=220" defer></script>
-    <script src="./holidays-nds.js?v=220" defer></script>
-    <script src="./phrases.js?v=220" defer></script>
-    <script src="./pdf-export.js?v=220" defer></script>
-    <script src="./keypad.js?v=220" defer></script>
-    <script src="./app.js?v=220" defer></script>
+    <script src="./scribbles.js?v=221" defer></script>
+    <script src="./holidays-nds.js?v=221" defer></script>
+    <script src="./phrases.js?v=221" defer></script>
+    <script src="./pdf-export.js?v=221" defer></script>
+    <script src="./keypad.js?v=221" defer></script>
+    <script src="./app.js?v=221" defer></script>
 </head>
 <body>
     <div class="edge-bg-layer" id="edge-bg-layer"></div>
@@ -760,15 +638,43 @@
                             <h2>Darstellung & Design</h2>
                         </div>
 
-                        <div class="design-group-section">
-                            <div class="design-group-header">
-                                <span class="design-group-label">Style-Presets</span>
-                                <span class="design-group-meta" id="preset-active-label">Ozean / Soft Utility</span>
+                        <div class="section-accordion-card" data-acc-group="design" id="color-wheel-accordion-card">
+                            <button type="button" class="section-accordion-btn" aria-expanded="false">
+                                <span class="section-acc-title">Farbharmonie</span>
+                                <span class="section-acc-right">
+                                    <span class="color-mini-strip" aria-hidden="true">
+                                        <span class="color-mini-dot dot-1"></span>
+                                        <span class="color-mini-dot dot-2"></span>
+                                        <span class="color-mini-dot dot-3"></span>
+                                    </span>
+                                    <span class="section-acc-meta" id="acc-meta-color">Hell · 44%</span>
+                                    <span class="section-acc-chevron">›</span>
+                                </span>
+                            </button>
+                            <div class="section-accordion-body color-wheel-container">
+                                <div class="theme-mode-switch-wrap">
+                                    <div class="theme-mode-pills" id="theme-mode-pills" role="radiogroup" aria-label="Farbschema Hell oder Dunkel">
+                                        <button type="button" class="widget-mode-pill selected" data-theme-mode="light">☀️ Hell</button>
+                                        <button type="button" class="widget-mode-pill" data-theme-mode="dark">🌙 Dunkel</button>
+                                    </div>
+                                </div>
+                                <canvas id="colorWheel" width="165" height="165"></canvas>
+                                <div class="color-preview">
+                                    <div class="color-dot dot-1" title="Text / Basis"></div>
+                                    <div class="color-dot dot-2a" title="Primär hell"></div>
+                                    <div class="color-dot dot-2b" title="Primär dunkel"></div>
+                                    <div class="color-dot dot-3a" title="Sekundär hell"></div>
+                                    <div class="color-dot dot-3b" title="Sekundär dunkel"></div>
+                                </div>
+                                <div class="slider-control">
+                                    <label for="lightnessSlider">
+                                        <span id="lightnessSliderLabel">Helligkeit Buttons:</span>
+                                        <span><span id="lightnessVal">44</span>%</span>
+                                    </label>
+                                    <input type="range" id="lightnessSlider" min="28" max="66" value="44">
+                                </div>
                             </div>
-                            <div class="style-preset-grid" id="style-preset-grid"></div>
                         </div>
-
-                        <div class="design-group-divider"><span>Feinregler</span></div>
 
                         <div class="section-accordion-card" data-acc-group="design" id="density-accordion-card">
                             <button type="button" class="section-accordion-btn" aria-expanded="false">
@@ -815,46 +721,6 @@
                                         <span><span id="asymIntensityVal">55</span>%</span>
                                     </label>
                                     <input type="range" id="asymIntensitySlider" min="0" max="100" value="55">
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="section-accordion-card" data-acc-group="design" id="color-wheel-accordion-card">
-                            <button type="button" class="section-accordion-btn" aria-expanded="false">
-                                <span class="section-acc-title">Eigene Farben (Feintuning)</span>
-                                <span class="section-acc-right">
-                                    <span class="color-mini-strip" aria-hidden="true">
-                                        <span class="color-mini-dot dot-1"></span>
-                                        <span class="color-mini-dot dot-2"></span>
-                                        <span class="color-mini-dot dot-3"></span>
-                                    </span>
-                                    <span class="section-acc-meta" id="acc-meta-color">Preset</span>
-                                    <span class="section-acc-chevron">›</span>
-                                </span>
-                            </button>
-                            <div class="section-accordion-body color-wheel-container">
-                                <div class="palette-section">
-                                    <div class="palette-section-head">
-                                        <span>Harmonische Paletten</span>
-                                        <span class="palette-mode-tag" id="palette-mode-tag">Preset</span>
-                                    </div>
-                                    <div class="palette-picker-grid" id="palette-picker-grid"></div>
-                                </div>
-                                <div class="palette-divider"><span>oder frei im Farbkreis</span></div>
-                                <canvas id="colorWheel" width="165" height="165"></canvas>
-                                <div class="color-preview">
-                                    <div class="color-dot dot-1" title="Text / Basis"></div>
-                                    <div class="color-dot dot-2a" title="Primär hell"></div>
-                                    <div class="color-dot dot-2b" title="Primär dunkel"></div>
-                                    <div class="color-dot dot-3a" title="Sekundär hell"></div>
-                                    <div class="color-dot dot-3b" title="Sekundär dunkel"></div>
-                                </div>
-                                <div class="slider-control">
-                                    <label for="lightnessSlider">
-                                        <span>Helligkeit Buttons:</span>
-                                        <span><span id="lightnessVal">44</span>%</span>
-                                    </label>
-                                    <input type="range" id="lightnessSlider" min="28" max="66" value="44">
                                 </div>
                             </div>
                         </div>

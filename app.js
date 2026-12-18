@@ -99,7 +99,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const applyKeyboardModeToInputs = () => keypad.applyModeToInputs();
 
     const versionLabelEl = document.getElementById("app-version-label");
-    if (versionLabelEl) versionLabelEl.textContent = `Version ${typeof APP_VERSION !== "undefined" ? APP_VERSION : "2.2.0"}`;
+    if (versionLabelEl) versionLabelEl.textContent = `Version ${typeof APP_VERSION !== "undefined" ? APP_VERSION : "2.2.1"}`;
 
     const liveTimeEl = document.getElementById("live-clock-time");
     const liveDayEl = document.getElementById("live-clock-day");
@@ -214,77 +214,48 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
-    function getActiveStylePreset() {
-        const list = Array.isArray(window.STYLE_PRESETS) ? window.STYLE_PRESETS : [];
-        const pid = typeof appThemePreset !== "undefined" ? appThemePreset : "ocean-soft";
-        return list.find(p => p.id === pid) || list[0] || { id: "ocean-soft", name: "Ozean / Soft Utility", metaHex: "#eef4f7" };
-    }
-
-    function getActiveHarmonyPalette() {
-        const list = Array.isArray(window.HARMONY_PALETTES) ? window.HARMONY_PALETTES : [];
-        if (typeof appColorMode !== "undefined" && appColorMode === "palette" && typeof appPaletteId !== "undefined" && appPaletteId) {
-            return list.find(p => p.id === appPaletteId) || null;
-        }
-        return null;
-    }
-
     function applyThemeColors(hue, lightness) {
         const root = document.documentElement;
-        const mode = typeof appColorMode !== "undefined" ? appColorMode : "preset";
-        const preset = getActiveStylePreset();
-        root.setAttribute("data-preset", preset.id);
-        root.setAttribute("data-color-mode", mode);
+        const isDark = typeof appThemeMode !== "undefined" && appThemeMode === "dark";
+        const darkPct = Math.min(100, Math.max(0, typeof appDarkLevel !== "undefined" ? appDarkLevel : 12));
+        root.setAttribute("data-theme", isDark ? "dark" : "light");
         root.style.setProperty('--hue', hue);
         root.style.setProperty('--lightness', lightness + '%');
 
-        const pal = getActiveHarmonyPalette();
-        if (mode === "palette" && pal) {
-            root.style.setProperty('--text-color', pal.text);
-            root.style.setProperty('--bg-color', pal.bg);
-            root.style.setProperty('--card-bg', pal.cardBg);
-            root.style.setProperty('--subcard-bg', pal.subcardBg);
-            root.style.setProperty('--surface-bg', pal.bg);
-            root.style.setProperty('--surface-card', '#ffffff');
-            root.style.setProperty('--surface-subcard', pal.subcardBg);
-            root.style.setProperty('--border-color', pal.border);
-            root.style.setProperty('--primary-light', pal.primaryLight);
-            root.style.setProperty('--primary-color', pal.primary);
-            root.style.setProperty('--primary-dark', pal.primaryDark);
-            root.style.setProperty('--primary-hover', pal.primaryHover);
-            root.style.setProperty('--secondary-light', pal.secondaryLight);
-            root.style.setProperty('--secondary-color', pal.secondary);
-            root.style.setProperty('--secondary-dark', pal.secondaryDark);
-            root.style.setProperty('--secondary-hover', pal.secondaryHover);
-            if (metaThemeColor) metaThemeColor.setAttribute("content", pal.metaHex || pal.bg);
-            root.style.backgroundColor = pal.bg;
-            if (edgeBgLayer) edgeBgLayer.style.backgroundColor = pal.bg;
-            syncAccentContrastTokens();
-            return;
-        }
+        if (isDark) {
+            // 0% = reines OLED-Tiefschwarz (L=0%), 100% = angenehmes Gräulich/Slate (L=28%)
+            const bgL = Math.round((darkPct / 100) * 28);
+            const chroma = darkPct <= 4 ? 0 : (0.008 + (darkPct / 100) * 0.010);
+            const cardL = Math.min(35, bgL + (bgL === 0 ? 7 : 5));
+            const surfL = Math.min(38, bgL + (bgL === 0 ? 10 : 8));
+            const subL = Math.min(41, bgL + (bgL === 0 ? 13 : 11));
+            const borderL = Math.min(50, bgL + 19);
 
-        if (mode === "wheel") {
-            const bgDeg = ((hue + 120) % 360 + 360) % 360;
-            const txtDeg = ((hue - 125) % 360 + 360) % 360;
-            const bgOklch = `oklch(96% 0.028 ${bgDeg}deg)`;
-            const cardOklch = `oklch(92% 0.032 ${bgDeg}deg)`;
-            const subOklch = `oklch(97% 0.022 ${bgDeg}deg)`;
-            root.style.setProperty('--text-color', `oklch(34% 0.09 ${txtDeg}deg)`);
+            const bgOklch = `oklch(${bgL}% ${chroma.toFixed(3)} ${hue}deg)`;
+            const cardOklch = `oklch(${cardL}% ${(chroma * 1.15).toFixed(3)} ${hue}deg)`;
+            const surfOklch = `oklch(${surfL}% ${(chroma * 1.15).toFixed(3)} ${hue}deg)`;
+            const subOklch = `oklch(${subL}% ${(chroma * 1.15).toFixed(3)} ${hue}deg)`;
+            const borderOklch = `oklch(${borderL}% ${Math.max(0.010, chroma * 1.35).toFixed(3)} ${hue}deg)`;
+
+            root.style.setProperty('--text-color', '#e8eef5');
             root.style.setProperty('--bg-color', bgOklch);
             root.style.setProperty('--card-bg', cardOklch);
             root.style.setProperty('--subcard-bg', subOklch);
             root.style.setProperty('--surface-bg', bgOklch);
-            root.style.setProperty('--surface-card', '#ffffff');
+            root.style.setProperty('--surface-card', surfOklch);
             root.style.setProperty('--surface-subcard', subOklch);
-            root.style.setProperty('--border-color', `oklch(85% 0.032 ${hue}deg)`);
-            root.style.setProperty('--primary-light', `oklch(${Math.min(85, lightness + 19)}% 0.21 ${((hue - 8) + 360) % 360}deg)`);
-            root.style.setProperty('--primary-color', `oklch(${Math.min(78, lightness + 12)}% 0.23 ${hue}deg)`);
-            root.style.setProperty('--primary-dark', `oklch(${Math.max(22, lightness + 3)}% 0.23 ${(hue + 8) % 360}deg)`);
-            root.style.setProperty('--primary-hover', `oklch(${Math.max(25, lightness + 6)}% 0.24 ${hue}deg)`);
-            root.style.setProperty('--secondary-light', `oklch(${Math.min(85, lightness + 19)}% 0.21 ${(hue + 232) % 360}deg)`);
-            root.style.setProperty('--secondary-color', `oklch(${Math.min(78, lightness + 12)}% 0.23 ${(hue + 240) % 360}deg)`);
-            root.style.setProperty('--secondary-dark', `oklch(${Math.max(22, lightness + 3)}% 0.23 ${(hue + 248) % 360}deg)`);
-            root.style.setProperty('--secondary-hover', `oklch(${Math.max(25, lightness + 6)}% 0.24 ${(hue + 240) % 360}deg)`);
-            const bgHex = typeof window.hslToHex === "function" ? window.hslToHex(hue + 120, 42, 95) : "#f4ecf3";
+            root.style.setProperty('--border-color', borderOklch);
+
+            root.style.setProperty('--primary-light', `oklch(72% 0.18 ${((hue - 8) + 360) % 360}deg)`);
+            root.style.setProperty('--primary-color', `oklch(62% 0.20 ${hue}deg)`);
+            root.style.setProperty('--primary-dark', `oklch(48% 0.19 ${(hue + 8) % 360}deg)`);
+            root.style.setProperty('--primary-hover', `oklch(55% 0.20 ${hue}deg)`);
+            root.style.setProperty('--secondary-light', `oklch(72% 0.18 ${(hue + 232) % 360}deg)`);
+            root.style.setProperty('--secondary-color', `oklch(62% 0.20 ${(hue + 240) % 360}deg)`);
+            root.style.setProperty('--secondary-dark', `oklch(48% 0.19 ${(hue + 248) % 360}deg)`);
+            root.style.setProperty('--secondary-hover', `oklch(55% 0.20 ${(hue + 240) % 360}deg)`);
+
+            const bgHex = typeof window.hslToHex === "function" ? window.hslToHex(hue, darkPct <= 4 ? 0 : 14, Math.round((darkPct / 100) * 24)) : "#0c1118";
             if (metaThemeColor) metaThemeColor.setAttribute("content", bgHex);
             root.style.backgroundColor = bgOklch;
             if (edgeBgLayer) edgeBgLayer.style.backgroundColor = bgOklch;
@@ -292,12 +263,33 @@ document.addEventListener("DOMContentLoaded", () => {
             return;
         }
 
-        // Preset-Modus: alle manuellen Overrides entfernen, CSS-Tokens des Presets greifen
-        PALETTE_CSS_PROPS.forEach(prop => root.style.removeProperty(prop));
-        const presetBg = preset.metaHex || "#eef4f7";
-        if (metaThemeColor) metaThemeColor.setAttribute("content", presetBg);
-        root.style.backgroundColor = presetBg;
-        if (edgeBgLayer) edgeBgLayer.style.backgroundColor = presetBg;
+        // Hell-Modus (Ozean / Soft Utility Basis + Farbkreis)
+        const bgDeg = ((hue + 120) % 360 + 360) % 360;
+        const txtDeg = ((hue - 125) % 360 + 360) % 360;
+        const bgOklch = `oklch(96% 0.025 ${bgDeg}deg)`;
+        const cardOklch = `oklch(92% 0.028 ${bgDeg}deg)`;
+        const subOklch = `oklch(97% 0.020 ${bgDeg}deg)`;
+        root.style.setProperty('--text-color', `oklch(32% 0.08 ${txtDeg}deg)`);
+        root.style.setProperty('--bg-color', bgOklch);
+        root.style.setProperty('--card-bg', cardOklch);
+        root.style.setProperty('--subcard-bg', subOklch);
+        root.style.setProperty('--surface-bg', bgOklch);
+        root.style.setProperty('--surface-card', '#ffffff');
+        root.style.setProperty('--surface-subcard', subOklch);
+        root.style.setProperty('--border-color', `oklch(85% 0.028 ${hue}deg)`);
+        root.style.setProperty('--primary-light', `oklch(${Math.min(85, lightness + 19)}% 0.21 ${((hue - 8) + 360) % 360}deg)`);
+        root.style.setProperty('--primary-color', `oklch(${Math.min(78, lightness + 12)}% 0.23 ${hue}deg)`);
+        root.style.setProperty('--primary-dark', `oklch(${Math.max(22, lightness + 3)}% 0.23 ${(hue + 8) % 360}deg)`);
+        root.style.setProperty('--primary-hover', `oklch(${Math.max(25, lightness + 6)}% 0.24 ${hue}deg)`);
+        root.style.setProperty('--secondary-light', `oklch(${Math.min(85, lightness + 19)}% 0.21 ${(hue + 232) % 360}deg)`);
+        root.style.setProperty('--secondary-color', `oklch(${Math.min(78, lightness + 12)}% 0.23 ${(hue + 240) % 360}deg)`);
+        root.style.setProperty('--secondary-dark', `oklch(${Math.max(22, lightness + 3)}% 0.23 ${(hue + 248) % 360}deg)`);
+        root.style.setProperty('--secondary-hover', `oklch(${Math.max(25, lightness + 6)}% 0.24 ${(hue + 240) % 360}deg)`);
+
+        const bgHex = typeof window.hslToHex === "function" ? window.hslToHex(hue + 120, 42, 95) : "#eef4f7";
+        if (metaThemeColor) metaThemeColor.setAttribute("content", bgHex);
+        root.style.backgroundColor = bgOklch;
+        if (edgeBgLayer) edgeBgLayer.style.backgroundColor = bgOklch;
         syncAccentContrastTokens();
     }
 
@@ -481,21 +473,21 @@ document.addEventListener("DOMContentLoaded", () => {
     if (isNaN(appLightness)) appLightness = 44;
     appLightness = Math.min(66, Math.max(28, appLightness));
 
-    const savedColorMode = storageGet("appColorMode");
-    let appColorMode = (savedColorMode === "palette" || savedColorMode === "wheel" || savedColorMode === "preset")
-        ? savedColorMode
-        : "preset";
-    let appPaletteId = storageGet("appPaletteId") || "";
+    const savedThemeRaw = storageGet("appThemeMode");
+    let appThemeMode = (savedThemeRaw === "dark" || (!savedThemeRaw && storageGet("appThemePreset") === "dark-oled"))
+        ? "dark"
+        : "light";
 
-    const validPresets = new Set((Array.isArray(window.STYLE_PRESETS) ? window.STYLE_PRESETS : []).map(p => p.id));
-    const savedPresetRaw = storageGet("appThemePreset");
-    let appThemePreset = (savedPresetRaw && validPresets.has(savedPresetRaw)) ? savedPresetRaw : "ocean-soft";
+    let appDarkLevel = parseInt(storageGet("appDarkLevel"), 10);
+    if (isNaN(appDarkLevel)) appDarkLevel = 12;
+    appDarkLevel = Math.min(100, Math.max(0, appDarkLevel));
 
     const savedDensityRaw = storageGet("appDensity");
     let appDensity = (savedDensityRaw === "compact" || savedDensityRaw === "normal" || savedDensityRaw === "airy") ? savedDensityRaw : "normal";
 
     let appScribblesEnabled = storageGet("appScribblesEnabled") !== "false";
 
+    document.documentElement.setAttribute("data-theme", appThemeMode);
     document.documentElement.setAttribute("data-density", appDensity);
     document.documentElement.setAttribute("data-scribbles", appScribblesEnabled ? "on" : "off");
 
@@ -616,14 +608,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const mColor = document.getElementById("acc-meta-color");
         if (mColor) {
-            if (appColorMode === "palette") {
-                const activePal = getActiveHarmonyPalette();
-                mColor.textContent = activePal ? activePal.name : "Palette";
-            } else if (appColorMode === "wheel") {
-                mColor.textContent = `Farbkreis ${appLightness}%`;
-            } else {
-                mColor.textContent = "Preset";
-            }
+            mColor.textContent = appThemeMode === "dark"
+                ? `Dunkel · ${appDarkLevel}%`
+                : `Hell · ${appLightness}%`;
         }
 
         const mDensity = document.getElementById("acc-meta-density");
@@ -1731,9 +1718,8 @@ document.addEventListener("DOMContentLoaded", () => {
         storageSet("smokeMinutesPerBreak", smokeMinutesPerBreak);
         storageSet("appHue", appHue);
         storageSet("appLightness", appLightness);
-        storageSet("appColorMode", appColorMode);
-        storageSet("appPaletteId", appPaletteId);
-        storageSet("appThemePreset", appThemePreset);
+        storageSet("appThemeMode", appThemeMode);
+        storageSet("appDarkLevel", appDarkLevel);
         storageSet("appDensity", appDensity);
         storageSet("appScribblesEnabled", appScribblesEnabled ? "true" : "false");
 
@@ -2063,61 +2049,51 @@ document.addEventListener("DOMContentLoaded", () => {
         drawWheelDot(appHue, 8);
     }
 
-    const stylePresetGrid = document.getElementById("style-preset-grid");
-    const presetActiveLabel = document.getElementById("preset-active-label");
+    const themeModePills = document.getElementById("theme-mode-pills");
+    const lightnessSliderLabel = document.getElementById("lightnessSliderLabel");
     const densityModePills = document.getElementById("density-mode-pills");
     const scribblesEnabledCheck = document.getElementById("scribblesEnabledCheck");
-    const palettePickerGrid = document.getElementById("palette-picker-grid");
-    const paletteModeTag = document.getElementById("palette-mode-tag");
 
-    function syncStylePresetUI() {
-        const activePreset = getActiveStylePreset();
-        if (presetActiveLabel) {
-            presetActiveLabel.textContent = appColorMode === "preset"
-                ? activePreset.name
-                : `${activePreset.name} · Angepasst`;
-        }
-        if (stylePresetGrid) {
-            stylePresetGrid.querySelectorAll(".style-preset-card").forEach((card) => {
-                card.classList.toggle("selected", card.getAttribute("data-preset-id") === activePreset.id);
+    function syncThemeModeUI() {
+        if (themeModePills) {
+            themeModePills.querySelectorAll("[data-theme-mode]").forEach((pill) => {
+                pill.classList.toggle("selected", pill.getAttribute("data-theme-mode") === appThemeMode);
             });
+        }
+        syncLightnessSliderUI();
+    }
+
+    function syncLightnessSliderUI() {
+        if (!lightnessSlider) return;
+        if (appThemeMode === "dark") {
+            lightnessSlider.min = "0";
+            lightnessSlider.max = "100";
+            lightnessSlider.value = String(appDarkLevel);
+            if (lightnessSliderLabel) lightnessSliderLabel.textContent = "Hintergrund (Schwarz → Grau):";
+            if (lightnessVal) lightnessVal.textContent = String(appDarkLevel);
+        } else {
+            lightnessSlider.min = "28";
+            lightnessSlider.max = "66";
+            lightnessSlider.value = String(appLightness);
+            if (lightnessSliderLabel) lightnessSliderLabel.textContent = "Helligkeit Buttons:";
+            if (lightnessVal) lightnessVal.textContent = String(appLightness);
         }
     }
 
-    function renderStylePresetPicker() {
-        if (!stylePresetGrid) return;
-        const list = Array.isArray(window.STYLE_PRESETS) ? window.STYLE_PRESETS : [];
-        if (stylePresetGrid.childElementCount === 0) {
-            stylePresetGrid.innerHTML = "";
-            list.forEach((preset) => {
-                const btn = document.createElement("button");
-                btn.type = "button";
-                btn.className = "style-preset-card";
-                btn.setAttribute("data-preset-id", preset.id);
-                const sw = Array.isArray(preset.swatches) ? preset.swatches : [];
-                btn.innerHTML = `
-                    <span class="style-preset-name">${escapeHtml(preset.name)}</span>
-                    <span class="style-preset-sub">${escapeHtml(preset.subtitle || "")}</span>
-                    <span class="style-preset-swatches" aria-hidden="true">
-                        ${sw.map(c => `<span class="style-preset-swatch" style="background:${c}"></span>`).join("")}
-                    </span>
-                `;
-                btn.addEventListener("click", () => {
-                    triggerSubtleFeedback(btn, "light");
-                    appThemePreset = preset.id;
-                    appColorMode = "preset";
-                    storageSet("appThemePreset", appThemePreset);
-                    storageSet("appColorMode", appColorMode);
-                    applyThemeColors(appHue, appLightness);
-                    syncStylePresetUI();
-                    syncPalettePickerUI();
-                    updateAccordionBadges();
-                    updateSettingsNavPreviews();
-                });
-                stylePresetGrid.appendChild(btn);
-            });
-        }
-        syncStylePresetUI();
+    if (themeModePills) {
+        themeModePills.addEventListener("click", (e) => {
+            const btn = e.target.closest("[data-theme-mode]");
+            if (!btn) return;
+            const nextMode = btn.getAttribute("data-theme-mode") === "dark" ? "dark" : "light";
+            triggerSubtleFeedback(btn, "light");
+            appThemeMode = nextMode;
+            storageSet("appThemeMode", appThemeMode);
+            applyThemeColors(appHue, appLightness);
+            syncThemeModeUI();
+            drawColorWheel();
+            updateAccordionBadges();
+            updateSettingsNavPreviews();
+        });
     }
 
     function syncDensityAndScribblesUI() {
@@ -2155,67 +2131,24 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
-    function syncPalettePickerUI() {
-        const activePal = getActiveHarmonyPalette();
-        if (paletteModeTag) {
-            if (appColorMode === "palette" && activePal) paletteModeTag.textContent = activePal.name;
-            else if (appColorMode === "wheel") paletteModeTag.textContent = "Farbkreis";
-            else paletteModeTag.textContent = "Preset";
-        }
-        if (palettePickerGrid) {
-            palettePickerGrid.querySelectorAll(".palette-chip").forEach((chip) => {
-                chip.classList.toggle("selected", !!(appColorMode === "palette" && activePal && chip.getAttribute("data-palette-id") === activePal.id));
-            });
-        }
-    }
-
-    function renderPalettePicker() {
-        if (!palettePickerGrid) return;
-        const list = Array.isArray(window.HARMONY_PALETTES) ? window.HARMONY_PALETTES : [];
-        if (palettePickerGrid.childElementCount === 0) {
-            palettePickerGrid.innerHTML = "";
-            list.forEach((pal) => {
-                const btn = document.createElement("button");
-                btn.type = "button";
-                btn.className = "palette-chip";
-                btn.setAttribute("data-palette-id", pal.id);
-                btn.innerHTML = `
-                    <span class="palette-chip-name">${escapeHtml(pal.name)}</span>
-                    <span class="palette-swatches" aria-hidden="true">
-                        <span class="palette-swatch" style="background:${pal.bg}"></span>
-                        <span class="palette-swatch" style="background:${pal.primaryLight}"></span>
-                        <span class="palette-swatch" style="background:${pal.primaryDark}"></span>
-                        <span class="palette-swatch" style="background:${pal.secondaryLight}"></span>
-                    </span>
-                `;
-                btn.addEventListener("click", () => {
-                    triggerSubtleFeedback(btn, "light");
-                    appColorMode = "palette";
-                    appPaletteId = pal.id;
-                    storageSet("appColorMode", appColorMode);
-                    storageSet("appPaletteId", appPaletteId);
-                    applyThemeColors(appHue, appLightness);
-                    syncStylePresetUI();
-                    syncPalettePickerUI();
-                    updateAccordionBadges();
-                    updateSettingsNavPreviews();
-                });
-                palettePickerGrid.appendChild(btn);
-            });
-        }
-        syncPalettePickerUI();
-    }
+    syncThemeModeUI();
 
     if (lightnessSlider) {
         lightnessSlider.addEventListener("input", () => {
-            appColorMode = "wheel";
-            appLightness = Math.min(66, Math.max(28, parseInt(lightnessSlider.value, 10)));
-            if (lightnessVal) lightnessVal.textContent = appLightness;
-            applyThemeColors(appHue, appLightness);
-            drawColorWheel();
-            syncStylePresetUI();
-            syncPalettePickerUI();
-            schedulePersistAllSettings();
+            if (appThemeMode === "dark") {
+                appDarkLevel = Math.min(100, Math.max(0, parseInt(lightnessSlider.value, 10) || 0));
+                if (lightnessVal) lightnessVal.textContent = String(appDarkLevel);
+                applyThemeColors(appHue, appLightness);
+                updateAccordionBadges();
+                schedulePersistAllSettings();
+            } else {
+                appLightness = Math.min(66, Math.max(28, parseInt(lightnessSlider.value, 10) || 44));
+                if (lightnessVal) lightnessVal.textContent = String(appLightness);
+                applyThemeColors(appHue, appLightness);
+                drawColorWheel();
+                updateAccordionBadges();
+                schedulePersistAllSettings();
+            }
         });
         lightnessSlider.addEventListener("change", persistAllSettings);
     }
@@ -2225,7 +2158,6 @@ document.addEventListener("DOMContentLoaded", () => {
         clearTimeout(hueSaveTimer);
         hueSaveTimer = setTimeout(() => {
             storageSet("appHue", appHue);
-            storageSet("appColorMode", appColorMode);
         }, 180);
     }
 
@@ -2238,12 +2170,9 @@ document.addEventListener("DOMContentLoaded", () => {
         const y = pt.clientY - rect.top - (rect.height / 2);
         let angle = Math.atan2(y, x) * 180 / Math.PI;
         if (angle < 0) angle += 360;
-        appColorMode = "wheel";
         appHue = Math.round(angle);
         applyThemeColors(appHue, appLightness);
         drawColorWheel();
-        syncStylePresetUI();
-        syncPalettePickerUI();
         updateAccordionBadges();
         scheduleHueSave();
     }
@@ -2252,12 +2181,10 @@ document.addEventListener("DOMContentLoaded", () => {
         const stopMousePick = () => {
             window.removeEventListener("mousemove", handleColorPick);
             storageSet("appHue", appHue);
-            storageSet("appColorMode", appColorMode);
         };
         const stopTouchPick = () => {
             window.removeEventListener("touchmove", handleColorPick);
             storageSet("appHue", appHue);
-            storageSet("appColorMode", appColorMode);
         };
         canvas.addEventListener("mousedown", (e) => {
             handleColorPick(e);
@@ -2302,10 +2229,15 @@ document.addEventListener("DOMContentLoaded", () => {
             syncKeyboardModeUI();
             updateAccordionBadges();
         } else if (pageName === "design") {
-            collapseAccordionsInGroup("design", null);
-            renderStylePresetPicker();
+            const wheelCard = document.getElementById("color-wheel-accordion-card");
+            collapseAccordionsInGroup("design", wheelCard);
+            if (wheelCard) {
+                wheelCard.classList.add("is-open");
+                const btn = wheelCard.querySelector(".section-accordion-btn");
+                if (btn) btn.setAttribute("aria-expanded", "true");
+            }
+            syncThemeModeUI();
             syncDensityAndScribblesUI();
-            renderPalettePicker();
             renderScribblePicker();
             syncIconThemePickerUI();
             updateAccordionBadges();
