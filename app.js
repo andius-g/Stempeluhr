@@ -66,6 +66,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const PAUSE_30_THRESHOLD_SECS = 6 * 3600 + 30 * 60; // 23400s (> 06:29:59)
     const PAUSE_45_THRESHOLD_SECS = 9 * 3600 + 45 * 60; // 35100s (> 09:44:59)
+    const MAX_10H_THRESHOLD_SECS = 10 * 3600 + 45 * 60; // 38700s (> 10:44:59)
     const VALID_DAY_STATUSES = new Set(["work", "vacation", "sick", "holiday", "free"]);
     const escapeHtml = (str) => String(str ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[ch]));
 
@@ -98,7 +99,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const applyKeyboardModeToInputs = () => keypad.applyModeToInputs();
 
     const versionLabelEl = document.getElementById("app-version-label");
-    if (versionLabelEl) versionLabelEl.textContent = `Version ${typeof APP_VERSION !== "undefined" ? APP_VERSION : "2.1.7"}`;
+    if (versionLabelEl) versionLabelEl.textContent = `Version ${typeof APP_VERSION !== "undefined" ? APP_VERSION : "2.1.8"}`;
 
     const liveTimeEl = document.getElementById("live-clock-time");
     const liveDayEl = document.getElementById("live-clock-day");
@@ -158,13 +159,51 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     const getCalendarWeek = (date) => getCalendarWeekInfo(date).week;
 
+    const PALETTE_CSS_PROPS = [
+        "--text-color", "--bg-color", "--card-bg", "--subcard-bg", "--border-color",
+        "--primary-light", "--primary-color", "--primary-dark", "--primary-hover",
+        "--secondary-light", "--secondary-color", "--secondary-dark", "--secondary-hover"
+    ];
+
+    function getActiveHarmonyPalette() {
+        const list = Array.isArray(window.HARMONY_PALETTES) ? window.HARMONY_PALETTES : [];
+        if (typeof appColorMode !== "undefined" && appColorMode === "palette" && typeof appPaletteId !== "undefined" && appPaletteId) {
+            return list.find(p => p.id === appPaletteId) || null;
+        }
+        return null;
+    }
+
     function applyThemeColors(hue, lightness) {
-        document.documentElement.style.setProperty('--hue', hue);
-        document.documentElement.style.setProperty('--lightness', lightness + '%');
+        const root = document.documentElement;
+        root.style.setProperty('--hue', hue);
+        root.style.setProperty('--lightness', lightness + '%');
+
+        const pal = getActiveHarmonyPalette();
+        if (pal) {
+            root.style.setProperty('--text-color', pal.text);
+            root.style.setProperty('--bg-color', pal.bg);
+            root.style.setProperty('--card-bg', pal.cardBg);
+            root.style.setProperty('--subcard-bg', pal.subcardBg);
+            root.style.setProperty('--border-color', pal.border);
+            root.style.setProperty('--primary-light', pal.primaryLight);
+            root.style.setProperty('--primary-color', pal.primary);
+            root.style.setProperty('--primary-dark', pal.primaryDark);
+            root.style.setProperty('--primary-hover', pal.primaryHover);
+            root.style.setProperty('--secondary-light', pal.secondaryLight);
+            root.style.setProperty('--secondary-color', pal.secondary);
+            root.style.setProperty('--secondary-dark', pal.secondaryDark);
+            root.style.setProperty('--secondary-hover', pal.secondaryHover);
+            if (metaThemeColor) metaThemeColor.setAttribute("content", pal.metaHex || pal.bg);
+            root.style.backgroundColor = pal.bg;
+            if (edgeBgLayer) edgeBgLayer.style.backgroundColor = pal.bg;
+            return;
+        }
+
+        PALETTE_CSS_PROPS.forEach(prop => root.style.removeProperty(prop));
         const bgOklch = `oklch(96% 0.028 ${((hue + 120) % 360 + 360) % 360}deg)`;
         const bgHex = typeof window.hslToHex === "function" ? window.hslToHex(hue + 120, 42, 95) : "#f4ecf3";
         if (metaThemeColor) metaThemeColor.setAttribute("content", bgHex);
-        document.documentElement.style.backgroundColor = bgOklch;
+        root.style.backgroundColor = bgOklch;
         if (edgeBgLayer) edgeBgLayer.style.backgroundColor = bgOklch;
     }
 
@@ -348,6 +387,9 @@ document.addEventListener("DOMContentLoaded", () => {
     if (isNaN(appLightness)) appLightness = 44;
     appLightness = Math.min(66, Math.max(28, appLightness));
 
+    let appColorMode = storageGet("appColorMode") === "palette" ? "palette" : "wheel";
+    let appPaletteId = storageGet("appPaletteId") || "";
+
     let sollHours = parseInt(storageGet("sollHours"), 10);
     if (isNaN(sollHours)) sollHours = 8;
     let sollMinutes = parseInt(storageGet("sollMinutes"), 10);
@@ -464,7 +506,10 @@ document.addEventListener("DOMContentLoaded", () => {
         if (mForm) mForm.textContent = appStyleMode === "asymmetric" ? `Asym. ${appAsymIntensity}%` : "Klassisch";
 
         const mColor = document.getElementById("acc-meta-color");
-        if (mColor) mColor.textContent = `${appLightness}%`;
+        if (mColor) {
+            const activePal = getActiveHarmonyPalette();
+            mColor.textContent = activePal ? activePal.name : `${appLightness}%`;
+        }
 
         const mIcon = document.getElementById("acc-meta-icon");
         if (mIcon) mIcon.textContent = appIconTheme === "rose" ? "Rosé / Berry" : "Blau / Cyan";
@@ -600,6 +645,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const wpwBadge = document.getElementById("wpw-badge");
     const wpwLimitTime = document.getElementById("wpw-limit-time");
     const wpwCountdown = document.getElementById("wpw-countdown");
+    const wpwSubPreview = document.getElementById("wpw-sub-preview");
 
     let welcomeActionMode = "come";
     let ambientAnimTimer = null;
@@ -895,27 +941,59 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const limit30TargetSecs = PAUSE_30_THRESHOLD_SECS - 1; // 06:29:59 (23399s)
         const limit45TargetSecs = PAUSE_45_THRESHOLD_SECS - 1; // 09:44:59 (35099s)
+        const smokeSecs = getTodaySmokeSecs();
+        const remLegal45For10h = Math.max(0, 2700 - totalGapSecs);
+        const deductFor10h = Math.max(remLegal45For10h, smokeSecs);
+        const limit10hTargetSecs = (10 * 3600) + deductFor10h - 1; // 10:44:59 bei 0 Pause/Rauchen
 
-        if (totalGapSecs >= 2700) {
-            welcomePauseWidget.style.display = "none";
-            return;
+        welcomePauseWidget.classList.remove("is-warner-45", "is-warner-10h", "is-over-10h");
+        if (wpwSubPreview) {
+            wpwSubPreview.style.display = "none";
+            wpwSubPreview.innerHTML = "";
         }
 
-        if (presVal <= limit30TargetSecs && totalGapSecs < 1800 && !pauseWatcherPeek45) {
+        const in30Zone = presVal <= limit30TargetSecs && totalGapSecs < 1800;
+        const in45Zone = !in30Zone && presVal <= limit45TargetSecs && totalGapSecs < 2700;
+
+        if (in30Zone && !pauseWatcherPeek45) {
             const remainingSecs = limit30TargetSecs - presVal;
-            welcomePauseWidget.classList.remove("is-warner-45");
             wpwBadge.textContent = "30-Min-Grenze";
             wpwLimitTime.textContent = `bis ${addClock(limit30TargetSecs)}`;
             wpwCountdown.textContent = formatSecsToHhMmSs(remainingSecs);
             welcomePauseWidget.style.display = "flex";
-        } else if (presVal <= limit45TargetSecs) {
+        } else if (in30Zone && pauseWatcherPeek45) {
+            const remainingSecs = Math.max(0, limit45TargetSecs - presVal);
+            welcomePauseWidget.classList.add("is-warner-45");
+            wpwBadge.textContent = "45er-Vorschau";
+            wpwLimitTime.textContent = `bis ${addClock(limit45TargetSecs)}`;
+            wpwCountdown.textContent = formatSecsToHhMmSs(remainingSecs);
+            if (wpwSubPreview) {
+                wpwSubPreview.innerHTML = `<span>10h-Warner</span><span>bis ${addClock(limit10hTargetSecs)}</span>`;
+                wpwSubPreview.style.display = "flex";
+            }
+            welcomePauseWidget.style.display = "flex";
+        } else if (in45Zone && !pauseWatcherPeek45) {
             const remainingSecs = limit45TargetSecs - presVal;
             welcomePauseWidget.classList.add("is-warner-45");
-            wpwBadge.textContent = pauseWatcherPeek45 ? "45er-Vorschau" : "45er-Warner";
+            wpwBadge.textContent = "45er-Warner";
             wpwLimitTime.textContent = `bis ${addClock(limit45TargetSecs)}`;
             wpwCountdown.textContent = formatSecsToHhMmSs(remainingSecs);
             welcomePauseWidget.style.display = "flex";
-        } else welcomePauseWidget.style.display = "none";
+        } else if (presVal <= limit10hTargetSecs) {
+            const remainingSecs = limit10hTargetSecs - presVal;
+            welcomePauseWidget.classList.add("is-warner-10h");
+            wpwBadge.textContent = (in45Zone && pauseWatcherPeek45) ? "10h-Vorschau" : "10h-Warner";
+            wpwLimitTime.textContent = `bis ${addClock(limit10hTargetSecs)}`;
+            wpwCountdown.textContent = formatSecsToHhMmSs(remainingSecs);
+            welcomePauseWidget.style.display = "flex";
+        } else {
+            const overSecs = presVal - limit10hTargetSecs;
+            welcomePauseWidget.classList.add("is-warner-10h", "is-over-10h");
+            wpwBadge.textContent = "10h überschritten!";
+            wpwLimitTime.textContent = `ab ${addClock(limit10hTargetSecs + 1)}`;
+            wpwCountdown.textContent = `+${formatSecsToHhMmSs(overSecs)}`;
+            welcomePauseWidget.style.display = "flex";
+        }
     }
 
     function updateWelcomeWidgets() {
@@ -1532,6 +1610,8 @@ document.addEventListener("DOMContentLoaded", () => {
         storageSet("smokeMinutesPerBreak", smokeMinutesPerBreak);
         storageSet("appHue", appHue);
         storageSet("appLightness", appLightness);
+        storageSet("appColorMode", appColorMode);
+        storageSet("appPaletteId", appPaletteId);
 
         activeWelcomePhrase = resolveCurrentPhraseText("greeting", false);
         if (window.applyAppIconTheme) window.applyAppIconTheme(appIconTheme);
@@ -1731,7 +1811,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     pauseNotifyLeadMins = Math.min(60, Math.max(1, parseInt(pauseNotifyLeadInput ? pauseNotifyLeadInput.value : 10, 10) || 10));
                     showAppNotification(
                         "Pausen-Vorwarnung aktiv",
-                        `${pauseNotifyLeadMins} Min vor 30m/45m.`,
+                        `${pauseNotifyLeadMins} Min vor 30m/45m/10h.`,
                         "pause-test"
                     );
                 }
@@ -1859,12 +1939,64 @@ document.addEventListener("DOMContentLoaded", () => {
         drawWheelDot(appHue, 8);
     }
 
+    const palettePickerGrid = document.getElementById("palette-picker-grid");
+    const paletteModeTag = document.getElementById("palette-mode-tag");
+
+    function syncPalettePickerUI() {
+        const activePal = getActiveHarmonyPalette();
+        if (paletteModeTag) {
+            paletteModeTag.textContent = activePal ? activePal.name : "Farbkreis";
+        }
+        if (palettePickerGrid) {
+            palettePickerGrid.querySelectorAll(".palette-chip").forEach((chip) => {
+                chip.classList.toggle("selected", !!(activePal && chip.getAttribute("data-palette-id") === activePal.id));
+            });
+        }
+    }
+
+    function renderPalettePicker() {
+        if (!palettePickerGrid) return;
+        const list = Array.isArray(window.HARMONY_PALETTES) ? window.HARMONY_PALETTES : [];
+        if (palettePickerGrid.childElementCount === 0) {
+            palettePickerGrid.innerHTML = "";
+            list.forEach((pal) => {
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "palette-chip";
+                btn.setAttribute("data-palette-id", pal.id);
+                btn.innerHTML = `
+                    <span class="palette-chip-name">${escapeHtml(pal.name)}</span>
+                    <span class="palette-swatches" aria-hidden="true">
+                        <span class="palette-swatch" style="background:${pal.bg}"></span>
+                        <span class="palette-swatch" style="background:linear-gradient(135deg,${pal.primaryLight},${pal.primaryDark})"></span>
+                        <span class="palette-swatch" style="background:linear-gradient(135deg,${pal.secondaryLight},${pal.secondaryDark})"></span>
+                    </span>
+                `;
+                btn.addEventListener("click", () => {
+                    triggerSubtleFeedback(btn, "light");
+                    appColorMode = "palette";
+                    appPaletteId = pal.id;
+                    storageSet("appColorMode", appColorMode);
+                    storageSet("appPaletteId", appPaletteId);
+                    applyThemeColors(appHue, appLightness);
+                    syncPalettePickerUI();
+                    updateAccordionBadges();
+                    updateSettingsNavPreviews();
+                });
+                palettePickerGrid.appendChild(btn);
+            });
+        }
+        syncPalettePickerUI();
+    }
+
     if (lightnessSlider) {
         lightnessSlider.addEventListener("input", () => {
+            appColorMode = "wheel";
             appLightness = Math.min(66, Math.max(28, parseInt(lightnessSlider.value, 10)));
             if (lightnessVal) lightnessVal.textContent = appLightness;
             applyThemeColors(appHue, appLightness);
             drawColorWheel();
+            syncPalettePickerUI();
             schedulePersistAllSettings();
         });
         lightnessSlider.addEventListener("change", persistAllSettings);
@@ -1873,7 +2005,10 @@ document.addEventListener("DOMContentLoaded", () => {
     let hueSaveTimer = null;
     function scheduleHueSave() {
         clearTimeout(hueSaveTimer);
-        hueSaveTimer = setTimeout(() => { storageSet("appHue", appHue); }, 180);
+        hueSaveTimer = setTimeout(() => {
+            storageSet("appHue", appHue);
+            storageSet("appColorMode", appColorMode);
+        }, 180);
     }
 
     function handleColorPick(e) {
@@ -1885,9 +2020,12 @@ document.addEventListener("DOMContentLoaded", () => {
         const y = pt.clientY - rect.top - (rect.height / 2);
         let angle = Math.atan2(y, x) * 180 / Math.PI;
         if (angle < 0) angle += 360;
+        appColorMode = "wheel";
         appHue = Math.round(angle);
         applyThemeColors(appHue, appLightness);
         drawColorWheel();
+        syncPalettePickerUI();
+        updateAccordionBadges();
         scheduleHueSave();
     }
 
@@ -1895,10 +2033,12 @@ document.addEventListener("DOMContentLoaded", () => {
         const stopMousePick = () => {
             window.removeEventListener("mousemove", handleColorPick);
             storageSet("appHue", appHue);
+            storageSet("appColorMode", appColorMode);
         };
         const stopTouchPick = () => {
             window.removeEventListener("touchmove", handleColorPick);
             storageSet("appHue", appHue);
+            storageSet("appColorMode", appColorMode);
         };
         canvas.addEventListener("mousedown", (e) => {
             handleColorPick(e);
@@ -1950,6 +2090,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 const btn = wheelCard.querySelector(".section-accordion-btn");
                 if (btn) btn.setAttribute("aria-expanded", "true");
             }
+            renderPalettePicker();
             renderScribblePicker();
             syncIconThemePickerUI();
             updateAccordionBadges();
@@ -2073,21 +2214,136 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function computePauseBoundaryTimes() {
         const pS = getFirstFilledStart();
-        if (!pS) return { limit30Time: "", limit45Time: "" };
+        if (!pS) return {
+            limit30Time: "", limit45Time: "", limit10hTime: "",
+            limit30SafeTime: "", limit45SafeTime: "", limit10hSafeTime: "",
+            limit10hPresSecs: MAX_10H_THRESHOLD_SECS, totalGapSecs: 0
+        };
         const hours = parseInt(pS.h, 10);
         const minutes = parseInt(pS.m, 10) || 0;
         const seconds = parseInt(pS.s, 10) || 0;
         const lastSess = getLastFilledSession();
         const hasOpenLast = !!(lastSess && lastSess.start && (!lastSess.end || !lastSess.end.h));
         const { totalGapSecs } = getSessionMetrics(hasOpenLast ? getNowSecsOfDay() : null);
+        const smokeSecs = getTodaySmokeSecs();
+        const remLegal45For10h = Math.max(0, 2700 - totalGapSecs);
+        const deductFor10h = Math.max(remLegal45For10h, smokeSecs);
+        const limit10hPresSecs = (10 * 3600) + deductFor10h; // 38700s (10:45:00) bei 0 Pause/Rauchen
+
         const startTime = new Date();
         startTime.setHours(hours, minutes, seconds, 0);
         const addS = (s) => new Date(startTime.getTime() + (s + totalGapSecs) * 1000);
         const formatT = (d) => `${format2(d.getHours())}:${format2(d.getMinutes())}:${format2(d.getSeconds())}`;
         return {
+            limit30SafeTime: formatT(addS(PAUSE_30_THRESHOLD_SECS - 1)),
             limit30Time: formatT(addS(PAUSE_30_THRESHOLD_SECS)),
-            limit45Time: formatT(addS(PAUSE_45_THRESHOLD_SECS))
+            limit45SafeTime: formatT(addS(PAUSE_45_THRESHOLD_SECS - 1)),
+            limit45Time: formatT(addS(PAUSE_45_THRESHOLD_SECS)),
+            limit10hSafeTime: formatT(addS(limit10hPresSecs - 1)),
+            limit10hTime: formatT(addS(limit10hPresSecs)),
+            limit10hPresSecs,
+            totalGapSecs
         };
+    }
+
+    const dayPauseOverviewCard = document.getElementById("day-pause-overview-card");
+    const btnToggleDayPauseOverview = document.getElementById("btn-toggle-day-pause-overview");
+    const dpoMetaBadge = document.getElementById("dpo-meta-badge");
+    const dpoEmptyHint = document.getElementById("dpo-empty-hint");
+    const dpoContent = document.getElementById("dpo-content");
+    const dpoTimeNone = document.getElementById("dpo-time-none");
+    const dpoTime30 = document.getElementById("dpo-time-30");
+    const dpoTime45 = document.getElementById("dpo-time-45");
+    const dpoTime10h = document.getElementById("dpo-time-10h");
+    const dpoWTime30 = document.getElementById("dpo-w-time-30");
+    const dpoWTime45 = document.getElementById("dpo-w-time-45");
+    const dpoWTime10h = document.getElementById("dpo-w-time-10h");
+    const dpoZone0 = document.getElementById("dpo-zone-0");
+    const dpoZone30 = document.getElementById("dpo-zone-30");
+    const dpoZone45 = document.getElementById("dpo-zone-45");
+    const dpoZone10h = document.getElementById("dpo-zone-10h");
+    const dpoWarner30 = document.getElementById("dpo-warner-30");
+    const dpoWarner45 = document.getElementById("dpo-warner-45");
+    const dpoWarner10h = document.getElementById("dpo-warner-10h");
+
+    if (dayPauseOverviewCard && btnToggleDayPauseOverview) {
+        const savedOpen = storageGet("dayPauseOverviewOpen") === "true";
+        dayPauseOverviewCard.classList.toggle("is-open", savedOpen);
+        btnToggleDayPauseOverview.setAttribute("aria-expanded", savedOpen ? "true" : "false");
+        btnToggleDayPauseOverview.addEventListener("click", () => {
+            const willOpen = !dayPauseOverviewCard.classList.contains("is-open");
+            dayPauseOverviewCard.classList.toggle("is-open", willOpen);
+            btnToggleDayPauseOverview.setAttribute("aria-expanded", willOpen ? "true" : "false");
+            storageSet("dayPauseOverviewOpen", willOpen ? "true" : "false");
+            triggerSubtleFeedback(btnToggleDayPauseOverview, "light");
+        });
+    }
+
+    let lastDpoSignature = "";
+    function updateDayPauseOverviewUI() {
+        if (!dayPauseOverviewCard) return;
+        const pS = getFirstFilledStart();
+        const lastSess = getLastFilledSession();
+        if (!pS || !lastSess) {
+            if (lastDpoSignature !== "empty") {
+                lastDpoSignature = "empty";
+                if (dpoEmptyHint) dpoEmptyHint.style.display = "block";
+                if (dpoContent) dpoContent.style.display = "none";
+                if (dpoMetaBadge) dpoMetaBadge.textContent = "—";
+            }
+            return;
+        }
+
+        const hasOpenLast = !!(lastSess.start && (!lastSess.end || !lastSess.end.h));
+        const isLiveRunning = hasOpenLast && !todayFinalized;
+        const metrics = getSessionMetrics(isLiveRunning ? getNowSecsOfDay() : null);
+        const presVal = metrics.totalPresSecs;
+        const bounds = computePauseBoundaryTimes();
+
+        let activeZone = "none";
+        if (presVal >= bounds.limit10hPresSecs) activeZone = "10h";
+        else if (presVal >= PAUSE_45_THRESHOLD_SECS) activeZone = "45";
+        else if (presVal >= PAUSE_30_THRESHOLD_SECS) activeZone = "30";
+
+        const sig = `${bounds.limit30SafeTime}|${bounds.limit45SafeTime}|${bounds.limit10hSafeTime}|${activeZone}`;
+        if (sig === lastDpoSignature) return;
+        lastDpoSignature = sig;
+
+        if (dpoEmptyHint) dpoEmptyHint.style.display = "none";
+        if (dpoContent) dpoContent.style.display = "block";
+
+        if (dpoTimeNone) dpoTimeNone.textContent = `bis ${bounds.limit30SafeTime}`;
+        if (dpoTime30) dpoTime30.textContent = `${bounds.limit30Time} – ${bounds.limit45SafeTime}`;
+        if (dpoTime45) dpoTime45.textContent = `${bounds.limit45Time} – ${bounds.limit10hSafeTime}`;
+        if (dpoTime10h) dpoTime10h.textContent = `ab ${bounds.limit10hTime}`;
+
+        if (dpoWTime30) dpoWTime30.textContent = bounds.limit30SafeTime;
+        if (dpoWTime45) dpoWTime45.textContent = bounds.limit45SafeTime;
+        if (dpoWTime10h) dpoWTime10h.textContent = bounds.limit10hSafeTime;
+
+        const zoneMetaLabels = { none: "Keine Pause", "30": "30m Pause", "45": "45m Pause", "10h": "> 10h!" };
+        if (dpoMetaBadge) dpoMetaBadge.textContent = zoneMetaLabels[activeZone] || "—";
+
+        [dpoZone0, dpoZone30, dpoZone45, dpoZone10h].forEach(el => {
+            if (el) el.classList.remove("is-active", "is-active-danger");
+        });
+        if (activeZone === "none" && dpoZone0) dpoZone0.classList.add("is-active");
+        else if (activeZone === "30" && dpoZone30) dpoZone30.classList.add("is-active");
+        else if (activeZone === "45" && dpoZone45) dpoZone45.classList.add("is-active");
+        else if (activeZone === "10h" && dpoZone10h) dpoZone10h.classList.add("is-active", "is-active-danger");
+
+        if (dpoWarner30) {
+            dpoWarner30.classList.toggle("is-current", activeZone === "none");
+            dpoWarner30.classList.toggle("is-reached", activeZone !== "none");
+        }
+        if (dpoWarner45) {
+            dpoWarner45.classList.toggle("is-current", activeZone === "30");
+            dpoWarner45.classList.toggle("is-reached", activeZone === "45" || activeZone === "10h");
+        }
+        if (dpoWarner10h) {
+            dpoWarner10h.classList.toggle("is-current", activeZone === "45");
+            dpoWarner10h.classList.toggle("is-reached", activeZone === "10h");
+        }
     }
 
     function checkPauseNotifications() {
@@ -2110,7 +2366,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const todayStr = getTodayStr();
         const leadSecs = pauseNotifyLeadMins * 60;
-        const { limit30Time, limit45Time } = computePauseBoundaryTimes();
+        const { limit30Time, limit45Time, limit10hSafeTime, limit10hPresSecs } = computePauseBoundaryTimes();
 
         if (totalGapSecs < 1800 && totalPresSecs >= (PAUSE_30_THRESHOLD_SECS - leadSecs) && totalPresSecs < (PAUSE_30_THRESHOLD_SECS + 180)) {
             const key30 = `notified_p30_${todayStr}`;
@@ -2129,6 +2385,16 @@ document.addEventListener("DOMContentLoaded", () => {
                 storageSet(key45, "1");
                 const remMins = Math.max(0, Math.ceil((PAUSE_45_THRESHOLD_SECS - totalPresSecs) / 60));
                 showAppNotification("45-Min-Pause", remMins > 0 ? `In ${remMins} Min (${limit45Time}).` : `Grenze ${limit45Time} erreicht.`, "pause-45");
+            }
+        }
+
+        if (totalPresSecs >= (limit10hPresSecs - leadSecs) && totalPresSecs < (limit10hPresSecs + 180)) {
+            const key10h = `notified_p10h_${todayStr}`;
+            if (!notifiedKeysInMemory.has(key10h) && !storageGet(key10h)) {
+                notifiedKeysInMemory.add(key10h);
+                storageSet(key10h, "1");
+                const remMins = Math.max(0, Math.ceil((limit10hPresSecs - totalPresSecs) / 60));
+                showAppNotification("10-Std-Grenze", remMins > 0 ? `In ${remMins} Min (bis ${limit10hSafeTime}).` : `10h-Grenze (${limit10hSafeTime}) erreicht!`, "pause-10h");
             }
         }
     }
@@ -2453,6 +2719,7 @@ document.addEventListener("DOMContentLoaded", () => {
         updateStampStatusUI();
         updateBreakBarUI();
         calculateWorkingTime();
+        updateDayPauseOverviewUI();
         updateWelcomeWidgets();
     }
 
@@ -2642,13 +2909,16 @@ document.addEventListener("DOMContentLoaded", () => {
                 const dt = new Date(parts[0], parts[1] - 1, parts[2]);
                 const dow = dt.getDay();
                 const daySoll = (dow === 0 || dow === 6) ? 0 : sollSecsPerDay;
-                let dayCredited = 0;
                 if (todaySaved.status === "work") {
-                    dayCredited = getDayBreakdown(todaySaved, nowSecs).netSecs;
+                    if (todaySaved.dayFinalized) {
+                        const dayCredited = getDayBreakdown(todaySaved, null).netSecs;
+                        deltaSecs += (dayCredited - daySoll);
+                    }
                 } else if (todaySaved.status === "vacation" || todaySaved.status === "sick" || todaySaved.status === "holiday") {
-                    dayCredited = daySoll;
+                    deltaSecs += 0; // dayCredited === daySoll
+                } else if (todaySaved.status === "free") {
+                    deltaSecs += (0 - daySoll);
                 }
-                deltaSecs += (dayCredited - daySoll);
             }
         }
 

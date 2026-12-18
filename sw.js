@@ -1,15 +1,15 @@
-const CACHE_NAME = "stempeluhr-v2.1.7";
+const CACHE_NAME = "stempeluhr-v2.1.8";
 const CORE_ASSETS = [
   "./",
   "./index.html",
-  "./styles.css?v=217",
+  "./styles.css?v=218",
   "./jspdf.umd.min.js?v=421",
-  "./scribbles.js?v=217",
-  "./holidays-nds.js?v=217",
-  "./phrases.js?v=217",
-  "./pdf-export.js?v=217",
-  "./keypad.js?v=217",
-  "./app.js?v=217",
+  "./scribbles.js?v=218",
+  "./holidays-nds.js?v=218",
+  "./phrases.js?v=218",
+  "./pdf-export.js?v=218",
+  "./keypad.js?v=218",
+  "./app.js?v=218",
   "./manifest.json",
   "./manifest-rose.json",
   "./favicon_32.png",
