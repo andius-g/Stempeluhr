@@ -1,8 +1,10 @@
 /* =========================================================
-   STEMPELUHR & WOCHENÜBERSICHT — ANWENDUNGSLOGIK (VERSION 2.0.9)
+   STEMPELUHR & WOCHENÜBERSICHT — ANWENDUNGSLOGIK (VERSION 2.2.3)
    ========================================================= */
 document.addEventListener("DOMContentLoaded", () => {
     const mods = window.StempeluhrModules || {};
+    const timeEngine = mods.timeEngine || null;
+    const platformBridge = mods.platformBridge || null;
     const SCRIBBLE_ICONS = mods.SCRIBBLE_ICONS || [];
     const makeScribbleSvg = mods.makeScribbleSvg || ((iconObj) => (iconObj && iconObj.inner ? `<svg viewBox="0 0 36 36">${iconObj.inner}</svg>` : ""));
     const getHolidayName = mods.getHolidayName || (() => null);
@@ -64,9 +66,9 @@ document.addEventListener("DOMContentLoaded", () => {
         } catch (e) {}
     }
 
-    const PAUSE_30_THRESHOLD_SECS = 6 * 3600 + 30 * 60; // 23400s (> 06:29:59)
-    const PAUSE_45_THRESHOLD_SECS = 9 * 3600 + 45 * 60; // 35100s (> 09:44:59)
-    const MAX_10H_THRESHOLD_SECS = 10 * 3600 + 45 * 60; // 38700s (> 10:44:59)
+    const PAUSE_30_THRESHOLD_SECS = timeEngine ? timeEngine.PAUSE_30_THRESHOLD_SECS : (6 * 3600 + 30 * 60);
+    const PAUSE_45_THRESHOLD_SECS = timeEngine ? timeEngine.PAUSE_45_THRESHOLD_SECS : (9 * 3600 + 45 * 60);
+    const MAX_10H_THRESHOLD_SECS = timeEngine ? timeEngine.MAX_10H_THRESHOLD_SECS : (10 * 3600 + 45 * 60);
     const VALID_DAY_STATUSES = new Set(["work", "vacation", "sick", "holiday", "free"]);
     const escapeHtml = (str) => String(str ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[ch]));
 
@@ -99,7 +101,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const applyKeyboardModeToInputs = () => keypad.applyModeToInputs();
 
     const versionLabelEl = document.getElementById("app-version-label");
-    if (versionLabelEl) versionLabelEl.textContent = `Version ${typeof APP_VERSION !== "undefined" ? APP_VERSION : "2.2.1"}`;
+    if (versionLabelEl) versionLabelEl.textContent = `Version ${typeof APP_VERSION !== "undefined" ? APP_VERSION : "2.2.3"}`;
 
     const liveTimeEl = document.getElementById("live-clock-time");
     const liveDayEl = document.getElementById("live-clock-day");
@@ -159,13 +161,6 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     const getCalendarWeek = (date) => getCalendarWeekInfo(date).week;
 
-    const PALETTE_CSS_PROPS = [
-        "--text-color", "--bg-color", "--card-bg", "--subcard-bg", "--border-color",
-        "--surface-bg", "--surface-card", "--surface-subcard",
-        "--primary-light", "--primary-color", "--primary-dark", "--primary-hover",
-        "--secondary-light", "--secondary-color", "--secondary-dark", "--secondary-hover"
-    ];
-
     let contrastProbeCanvas = null;
     let contrastProbeCtx = null;
 
@@ -214,9 +209,20 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
+    const systemColorSchemeMq = (typeof window.matchMedia === "function")
+        ? window.matchMedia("(prefers-color-scheme: dark)")
+        : null;
+
+    function getEffectiveThemeMode() {
+        const mode = typeof appThemeMode !== "undefined" ? appThemeMode : "system";
+        if (mode === "dark") return "dark";
+        if (mode === "light") return "light";
+        return (systemColorSchemeMq && systemColorSchemeMq.matches) ? "dark" : "light";
+    }
+
     function applyThemeColors(hue, lightness) {
         const root = document.documentElement;
-        const isDark = typeof appThemeMode !== "undefined" && appThemeMode === "dark";
+        const isDark = getEffectiveThemeMode() === "dark";
         const darkPct = Math.min(100, Math.max(0, typeof appDarkLevel !== "undefined" ? appDarkLevel : 12));
         root.setAttribute("data-theme", isDark ? "dark" : "light");
         root.style.setProperty('--hue', hue);
@@ -322,9 +328,25 @@ document.addEventListener("DOMContentLoaded", () => {
         try { return JSON.parse(storageGet("day_" + dateStr)) || null; }
         catch (e) { return null; }
     }
-    const saveDayData = (dateStr, data) => {
+    const saveDayData = (dateStr, data, reason = "day_saved") => {
         invalidateGlzCache();
+        if (data && typeof data === "object") {
+            data.updatedAt = Date.now();
+            if (Array.isArray(data.sessions)) {
+                data.sessions.forEach((blk) => {
+                    if (blk && !blk.id) {
+                        blk.id = platformBridge ? platformBridge.generateSessionId() : `s_${Date.now().toString(36)}`;
+                    }
+                });
+            }
+        }
         storageSet("day_" + dateStr, JSON.stringify(data));
+        if (platformBridge) {
+            const schedule = (dateStr === getTodayStr() && typeof computePauseBoundaryTimes === "function")
+                ? computePauseBoundaryTimes()
+                : null;
+            platformBridge.notifyDayStateChanged(reason, { dateStr, dayData: data, schedule });
+        }
     };
 
     function hasWeekendBooking(saved) {
@@ -474,9 +496,9 @@ document.addEventListener("DOMContentLoaded", () => {
     appLightness = Math.min(66, Math.max(28, appLightness));
 
     const savedThemeRaw = storageGet("appThemeMode");
-    let appThemeMode = (savedThemeRaw === "dark" || (!savedThemeRaw && storageGet("appThemePreset") === "dark-oled"))
-        ? "dark"
-        : "light";
+    let appThemeMode = (savedThemeRaw === "light" || savedThemeRaw === "dark" || savedThemeRaw === "system")
+        ? savedThemeRaw
+        : (storageGet("appThemePreset") === "dark-oled" ? "dark" : "system");
 
     let appDarkLevel = parseInt(storageGet("appDarkLevel"), 10);
     if (isNaN(appDarkLevel)) appDarkLevel = 12;
@@ -487,7 +509,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     let appScribblesEnabled = storageGet("appScribblesEnabled") !== "false";
 
-    document.documentElement.setAttribute("data-theme", appThemeMode);
+    document.documentElement.setAttribute("data-theme", getEffectiveThemeMode());
     document.documentElement.setAttribute("data-density", appDensity);
     document.documentElement.setAttribute("data-scribbles", appScribblesEnabled ? "on" : "off");
 
@@ -608,9 +630,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const mColor = document.getElementById("acc-meta-color");
         if (mColor) {
-            mColor.textContent = appThemeMode === "dark"
-                ? `Dunkel · ${appDarkLevel}%`
-                : `Hell · ${appLightness}%`;
+            const effDark = getEffectiveThemeMode() === "dark";
+            if (appThemeMode === "system") {
+                mColor.textContent = effDark ? `System (Dunkel) · ${appDarkLevel}%` : `System (Hell) · ${appLightness}%`;
+            } else {
+                mColor.textContent = effDark ? `Dunkel · ${appDarkLevel}%` : `Hell · ${appLightness}%`;
+            }
         }
 
         const mDensity = document.getElementById("acc-meta-density");
@@ -912,6 +937,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function getRequiredPresenceSecs(targetNetSecs, smokeSecs = 0, totalGapSecs = 0) {
+        if (timeEngine) return timeEngine.getRequiredPresenceSecs(targetNetSecs, smokeSecs, totalGapSecs);
         const cleanNet = Math.max(0, targetNetSecs);
         const cleanSmoke = Math.max(0, smokeSecs);
         const cleanGap = Math.max(0, totalGapSecs);
@@ -1300,8 +1326,45 @@ document.addEventListener("DOMContentLoaded", () => {
 
             node.innerHTML = `<div class="scatter-rot-wrap"><div class="scatter-anim-wrap">${makeScribbleSvg(iconObj)}</div></div>`;
 
+            let scribbleHoldTimer = null;
+            let scribbleLongPressed = false;
+            let scribbleStartX = 0, scribbleStartY = 0;
+
+            const cancelScribbleHold = () => {
+                clearTimeout(scribbleHoldTimer);
+                scribbleHoldTimer = null;
+            };
+
+            node.addEventListener("pointerdown", (e) => {
+                if (e.button !== undefined && e.button !== 0) return;
+                if (welcomeOverlay && welcomeOverlay.classList.contains("is-farewell-sleep")) return;
+                scribbleLongPressed = false;
+                scribbleStartX = e.clientX || 0;
+                scribbleStartY = e.clientY || 0;
+                clearTimeout(scribbleHoldTimer);
+                scribbleHoldTimer = setTimeout(() => {
+                    scribbleLongPressed = true;
+                    safeVibrate(14);
+                    if (typeof openWelcomeColorSheet === "function") openWelcomeColorSheet();
+                }, 520);
+            });
+            node.addEventListener("pointermove", (e) => {
+                if (!scribbleHoldTimer) return;
+                if (Math.hypot((e.clientX || 0) - scribbleStartX, (e.clientY || 0) - scribbleStartY) > 12) {
+                    cancelScribbleHold();
+                }
+            }, { passive: true });
+            node.addEventListener("pointerup", cancelScribbleHold);
+            node.addEventListener("pointercancel", cancelScribbleHold);
+            node.addEventListener("pointerleave", cancelScribbleHold);
+            node.addEventListener("contextmenu", (e) => e.preventDefault());
+
             node.addEventListener("click", (e) => {
                 e.stopPropagation();
+                if (scribbleLongPressed) {
+                    scribbleLongPressed = false;
+                    return;
+                }
                 const anims = ["anim-pixel-spin", "anim-pixel-pop", "anim-pixel-wiggle"];
                 triggerNodeMicroAnim(node, anims[Math.floor(Math.random() * anims.length)]);
             });
@@ -1442,6 +1505,7 @@ document.addEventListener("DOMContentLoaded", () => {
         syncActionButtonVisuals();
 
         applyThemeColors(appHue, appLightness);
+        applyWelcomeCustomColors();
 
         updateWelcomeGreetingText();
         updateStampStatusUI();
@@ -1463,6 +1527,7 @@ document.addEventListener("DOMContentLoaded", () => {
     function closeWelcomeScreen() {
         clearBootSequence();
         resetOrbState();
+        closeWelcomeColorSheet();
         stopAmbientPixelAnimations();
         welcomeOverlay.classList.remove("active", "welcome-mode-switch");
         if (welcomeSollWidget) welcomeSollWidget.style.display = "none";
@@ -1470,6 +1535,307 @@ document.addEventListener("DOMContentLoaded", () => {
         storageSet("welcomeDismissedDate", getTodayStr());
         applyThemeColors(appHue, appLightness);
     }
+
+    /* =========================================================
+       STARTSCREEN LIVE FARB-STUDIO (LONG-PRESS AUF SCRIBBLE)
+       ========================================================= */
+    const welcomeColorSheet = document.getElementById("welcome-color-sheet");
+    const wcsCanvas = document.getElementById("welcomeColorWheel");
+    const wcsCtx = wcsCanvas ? wcsCanvas.getContext("2d") : null;
+    const wcsTargetPills = document.getElementById("wcs-target-pills");
+    const wcsScopePills = document.getElementById("wcs-scope-pills");
+    const wcsLightnessSlider = document.getElementById("welcomeColorLightnessSlider");
+    const wcsLightnessLabel = document.getElementById("wcsLightnessLabel");
+    const wcsLightnessVal = document.getElementById("wcsLightnessVal");
+
+    let welcomeCustomBgEnabled = storageGet("welcomeCustomBgEnabled") === "true";
+    let welcomeBgHue = parseInt(storageGet("welcomeBgHue"), 10);
+    if (isNaN(welcomeBgHue)) welcomeBgHue = (appHue + 120) % 360;
+    let welcomeBgLightness = parseInt(storageGet("welcomeBgLightness"), 10);
+    if (isNaN(welcomeBgLightness)) welcomeBgLightness = getEffectiveThemeMode() === "dark" ? 16 : 93;
+
+    let welcomeCustomBtnEnabled = storageGet("welcomeCustomBtnEnabled") === "true";
+    let welcomeBtnHue = parseInt(storageGet("welcomeBtnHue"), 10);
+    if (isNaN(welcomeBtnHue)) welcomeBtnHue = appHue;
+    let welcomeBtnLightness = parseInt(storageGet("welcomeBtnLightness"), 10);
+    if (isNaN(welcomeBtnLightness)) welcomeBtnLightness = appLightness;
+
+    let wcsActiveTarget = "bg"; // "bg" | "buttons"
+    let wcsActiveScope = "welcome"; // "welcome" | "all"
+    const wcsWheelSize = 132;
+    const wcsRadius = wcsWheelSize / 2;
+    let wcsWheelCache = null;
+    let wcsWheelCacheL = null;
+    let wcsWheelCacheDpr = null;
+
+    function applyWelcomeCustomColors() {
+        if (!welcomeOverlay) return;
+        if (welcomeCustomBgEnabled) {
+            const bgL = Math.min(98, Math.max(6, welcomeBgLightness));
+            const bgChroma = bgL < 22 ? 0.045 : (bgL > 82 ? 0.045 : 0.11);
+            const bgCol = `oklch(${bgL}% ${bgChroma} ${welcomeBgHue}deg)`;
+            const textCol = getAccessibleOnColor(bgCol);
+            const scribbleCol = textCol === "#ffffff"
+                ? `oklch(82% 0.10 ${welcomeBgHue}deg)`
+                : `oklch(44% 0.14 ${welcomeBgHue}deg)`;
+            welcomeOverlay.style.setProperty("--welcome-custom-bg", bgCol);
+            welcomeOverlay.style.setProperty("--welcome-custom-text", textCol);
+            welcomeOverlay.style.setProperty("--welcome-custom-scribble", scribbleCol);
+            welcomeOverlay.classList.add("has-custom-bg");
+        } else {
+            welcomeOverlay.classList.remove("has-custom-bg");
+            welcomeOverlay.style.removeProperty("--welcome-custom-bg");
+            welcomeOverlay.style.removeProperty("--welcome-custom-text");
+            welcomeOverlay.style.removeProperty("--welcome-custom-scribble");
+        }
+
+        if (welcomeCustomBtnEnabled) {
+            const btnL = Math.min(66, Math.max(28, welcomeBtnLightness));
+            const comeCol = `oklch(${Math.min(78, btnL + 12)}% 0.22 ${welcomeBtnHue}deg)`;
+            const lightCol = `oklch(${Math.min(85, btnL + 19)}% 0.20 ${((welcomeBtnHue - 8) + 360) % 360}deg)`;
+            const darkCol = `oklch(${Math.max(22, btnL + 3)}% 0.22 ${(welcomeBtnHue + 8) % 360}deg)`;
+            const goCol = `oklch(${Math.min(78, btnL + 12)}% 0.22 ${(welcomeBtnHue + 240) % 360}deg)`;
+            welcomeOverlay.style.setProperty("--welcome-custom-btn-come", comeCol);
+            welcomeOverlay.style.setProperty("--welcome-custom-btn-light", lightCol);
+            welcomeOverlay.style.setProperty("--welcome-custom-btn-dark", darkCol);
+            welcomeOverlay.style.setProperty("--welcome-custom-btn-go", goCol);
+            welcomeOverlay.style.setProperty("--welcome-custom-on-come", getAccessibleOnColor(comeCol));
+            welcomeOverlay.style.setProperty("--welcome-custom-on-light", getAccessibleOnColor(lightCol));
+            welcomeOverlay.style.setProperty("--welcome-custom-on-dark", getAccessibleOnColor(darkCol));
+            welcomeOverlay.style.setProperty("--welcome-custom-on-go", getAccessibleOnColor(goCol));
+            welcomeOverlay.classList.add("has-custom-buttons");
+        } else {
+            welcomeOverlay.classList.remove("has-custom-buttons");
+            ["--welcome-custom-btn-come", "--welcome-custom-btn-light", "--welcome-custom-btn-dark", "--welcome-custom-btn-go",
+                "--welcome-custom-on-come", "--welcome-custom-on-light", "--welcome-custom-on-dark", "--welcome-custom-on-go"]
+                .forEach(p => welcomeOverlay.style.removeProperty(p));
+        }
+    }
+
+    function saveWelcomeCustomColors() {
+        storageSet("welcomeCustomBgEnabled", welcomeCustomBgEnabled ? "true" : "false");
+        storageSet("welcomeBgHue", welcomeBgHue);
+        storageSet("welcomeBgLightness", welcomeBgLightness);
+        storageSet("welcomeCustomBtnEnabled", welcomeCustomBtnEnabled ? "true" : "false");
+        storageSet("welcomeBtnHue", welcomeBtnHue);
+        storageSet("welcomeBtnLightness", welcomeBtnLightness);
+    }
+
+    function drawWelcomeColorWheel() {
+        if (!wcsCanvas || !wcsCtx) return;
+        const dpr = Math.min(3, window.devicePixelRatio || 1);
+        const tw = Math.round(wcsWheelSize * dpr);
+        const th = Math.round(wcsWheelSize * dpr);
+        if (wcsCanvas.width !== tw || wcsCanvas.height !== th) {
+            wcsCanvas.width = tw;
+            wcsCanvas.height = th;
+            wcsCanvas.style.width = `${wcsWheelSize}px`;
+            wcsCanvas.style.height = `${wcsWheelSize}px`;
+        }
+        wcsCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        const activeHue = wcsActiveTarget === "bg" ? welcomeBgHue : welcomeBtnHue;
+        const wheelL = wcsActiveTarget === "bg"
+            ? Math.min(82, Math.max(38, Math.round(welcomeBgLightness * 0.72 + 18)))
+            : Math.min(78, welcomeBtnLightness + 12);
+
+        if (!wcsWheelCache || wcsWheelCacheL !== wheelL || wcsWheelCacheDpr !== dpr) {
+            if (!wcsWheelCache) wcsWheelCache = document.createElement("canvas");
+            wcsWheelCache.width = tw;
+            wcsWheelCache.height = th;
+            const cctx = wcsWheelCache.getContext("2d");
+            if (cctx) {
+                cctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                cctx.clearRect(0, 0, wcsWheelSize, wcsWheelSize);
+                for (let angle = 0; angle < 360; angle++) {
+                    cctx.beginPath();
+                    cctx.moveTo(wcsRadius, wcsRadius);
+                    cctx.arc(wcsRadius, wcsRadius, wcsRadius, (angle - 0.5) * Math.PI / 180, (angle + 1.5) * Math.PI / 180);
+                    cctx.closePath();
+                    cctx.fillStyle = `oklch(${wheelL}% 0.22 ${angle})`;
+                    cctx.fill();
+                }
+            }
+            wcsWheelCacheL = wheelL;
+            wcsWheelCacheDpr = dpr;
+        }
+
+        wcsCtx.clearRect(0, 0, wcsWheelSize, wcsWheelSize);
+        if (wcsWheelCache) wcsCtx.drawImage(wcsWheelCache, 0, 0, wcsWheelSize, wcsWheelSize);
+
+        const rad = activeHue * Math.PI / 180;
+        const dx = wcsRadius + Math.cos(rad) * (wcsRadius * 0.7);
+        const dy = wcsRadius + Math.sin(rad) * (wcsRadius * 0.7);
+        wcsCtx.beginPath();
+        wcsCtx.arc(dx, dy, 7, 0, 2 * Math.PI);
+        wcsCtx.fillStyle = "#ffffff";
+        wcsCtx.fill();
+        wcsCtx.lineWidth = 2.5;
+        wcsCtx.strokeStyle = "rgba(0,0,0,0.65)";
+        wcsCtx.stroke();
+    }
+
+    function syncWelcomeColorSheetUI() {
+        if (wcsTargetPills) {
+            wcsTargetPills.querySelectorAll("[data-wcs-target]").forEach(btn => {
+                btn.classList.toggle("selected", btn.getAttribute("data-wcs-target") === wcsActiveTarget);
+            });
+        }
+        if (wcsScopePills) {
+            wcsScopePills.querySelectorAll("[data-wcs-scope]").forEach(btn => {
+                btn.classList.toggle("selected", btn.getAttribute("data-wcs-scope") === wcsActiveScope);
+            });
+        }
+        if (wcsLightnessSlider) {
+            if (wcsActiveTarget === "bg") {
+                wcsLightnessSlider.min = "6";
+                wcsLightnessSlider.max = "98";
+                wcsLightnessSlider.value = String(welcomeBgLightness);
+                if (wcsLightnessLabel) wcsLightnessLabel.textContent = "Hintergrund:";
+                if (wcsLightnessVal) wcsLightnessVal.textContent = String(welcomeBgLightness);
+            } else {
+                wcsLightnessSlider.min = "28";
+                wcsLightnessSlider.max = "66";
+                wcsLightnessSlider.value = String(welcomeBtnLightness);
+                if (wcsLightnessLabel) wcsLightnessLabel.textContent = "Buttons:";
+                if (wcsLightnessVal) wcsLightnessVal.textContent = String(welcomeBtnLightness);
+            }
+        }
+        drawWelcomeColorWheel();
+    }
+
+    function openWelcomeColorSheet() {
+        if (!welcomeColorSheet || !welcomeOverlay) return;
+        if (!welcomeCustomBgEnabled) {
+            welcomeBgHue = (appHue + 120) % 360;
+            welcomeBgLightness = getEffectiveThemeMode() === "dark" ? Math.max(8, Math.round((appDarkLevel / 100) * 28)) : 94;
+        }
+        if (!welcomeCustomBtnEnabled) {
+            welcomeBtnHue = appHue;
+            welcomeBtnLightness = appLightness;
+        }
+        wcsActiveScope = "welcome";
+        welcomeColorSheet.classList.add("is-open");
+        welcomeColorSheet.setAttribute("aria-hidden", "false");
+        welcomeOverlay.classList.add("is-color-studio-open");
+        syncWelcomeColorSheetUI();
+    }
+
+    function closeWelcomeColorSheet() {
+        if (!welcomeColorSheet || !welcomeOverlay) return;
+        welcomeColorSheet.classList.remove("is-open");
+        welcomeColorSheet.setAttribute("aria-hidden", "true");
+        welcomeOverlay.classList.remove("is-color-studio-open");
+    }
+
+    function applyWcsSelectionToScope() {
+        if (wcsActiveScope === "all") {
+            const chosenHue = wcsActiveTarget === "bg" ? ((welcomeBgHue - 120 + 360) % 360) : welcomeBtnHue;
+            appHue = chosenHue;
+            if (wcsActiveTarget === "buttons") {
+                appLightness = Math.min(66, Math.max(28, welcomeBtnLightness));
+            }
+            welcomeCustomBgEnabled = false;
+            welcomeCustomBtnEnabled = false;
+            saveWelcomeCustomColors();
+            storageSet("appHue", appHue);
+            storageSet("appLightness", appLightness);
+            applyThemeColors(appHue, appLightness);
+            applyWelcomeCustomColors();
+            if (typeof syncThemeModeUI === "function") syncThemeModeUI();
+            if (typeof drawColorWheel === "function") drawColorWheel();
+            updateAccordionBadges();
+        } else {
+            if (wcsActiveTarget === "bg") welcomeCustomBgEnabled = true;
+            else welcomeCustomBtnEnabled = true;
+            applyWelcomeCustomColors();
+            saveWelcomeCustomColors();
+        }
+    }
+
+    if (wcsTargetPills) {
+        wcsTargetPills.addEventListener("click", (e) => {
+            const btn = e.target.closest("[data-wcs-target]");
+            if (!btn) return;
+            wcsActiveTarget = btn.getAttribute("data-wcs-target") === "buttons" ? "buttons" : "bg";
+            triggerSubtleFeedback(btn, "light");
+            syncWelcomeColorSheetUI();
+        });
+    }
+
+    if (wcsScopePills) {
+        wcsScopePills.addEventListener("click", (e) => {
+            const btn = e.target.closest("[data-wcs-scope]");
+            if (!btn) return;
+            wcsActiveScope = btn.getAttribute("data-wcs-scope") === "all" ? "all" : "welcome";
+            triggerSubtleFeedback(btn, "light");
+            applyWcsSelectionToScope();
+            syncWelcomeColorSheetUI();
+        });
+    }
+
+    if (wcsLightnessSlider) {
+        wcsLightnessSlider.addEventListener("input", () => {
+            const val = parseInt(wcsLightnessSlider.value, 10);
+            if (wcsActiveTarget === "bg") {
+                welcomeBgLightness = Math.min(98, Math.max(6, isNaN(val) ? 92 : val));
+                if (wcsLightnessVal) wcsLightnessVal.textContent = String(welcomeBgLightness);
+            } else {
+                welcomeBtnLightness = Math.min(66, Math.max(28, isNaN(val) ? 44 : val));
+                if (wcsLightnessVal) wcsLightnessVal.textContent = String(welcomeBtnLightness);
+            }
+            applyWcsSelectionToScope();
+            drawWelcomeColorWheel();
+        });
+    }
+
+    function handleWcsColorPick(e) {
+        if (!wcsCanvas) return;
+        if (e.cancelable) e.preventDefault();
+        const rect = wcsCanvas.getBoundingClientRect();
+        const pt = (e.touches && e.touches.length > 0) ? e.touches[0] : e;
+        const x = pt.clientX - rect.left - (rect.width / 2);
+        const y = pt.clientY - rect.top - (rect.height / 2);
+        let angle = Math.atan2(y, x) * 180 / Math.PI;
+        if (angle < 0) angle += 360;
+        const pickedHue = Math.round(angle) % 360;
+        if (wcsActiveTarget === "bg") welcomeBgHue = pickedHue;
+        else welcomeBtnHue = pickedHue;
+        applyWcsSelectionToScope();
+        drawWelcomeColorWheel();
+    }
+
+    if (wcsCanvas) {
+        const stopWcsMouse = () => window.removeEventListener("mousemove", handleWcsColorPick);
+        const stopWcsTouch = () => window.removeEventListener("touchmove", handleWcsColorPick);
+        wcsCanvas.addEventListener("mousedown", (e) => {
+            handleWcsColorPick(e);
+            window.addEventListener("mousemove", handleWcsColorPick);
+        });
+        window.addEventListener("mouseup", stopWcsMouse);
+        wcsCanvas.addEventListener("touchstart", (e) => {
+            handleWcsColorPick(e);
+            window.addEventListener("touchmove", handleWcsColorPick, { passive: false });
+        }, { passive: false });
+        window.addEventListener("touchend", stopWcsTouch);
+        window.addEventListener("touchcancel", stopWcsTouch);
+    }
+
+    on("btn-wcs-close", "click", () => {
+        triggerSubtleFeedback(null, "light");
+        closeWelcomeColorSheet();
+    });
+    on("btn-wcs-reset", "click", () => {
+        triggerSubtleFeedback(null, "light");
+        welcomeCustomBgEnabled = false;
+        welcomeCustomBtnEnabled = false;
+        saveWelcomeCustomColors();
+        applyWelcomeCustomColors();
+        wcsActiveScope = "welcome";
+        syncWelcomeColorSheetUI();
+    });
+
+    applyWelcomeCustomColors();
 
     /* =========================================================
        VOLLBILD-ANSICHTEN: TAG (UHR) / WOCHE / MENÜ
@@ -2065,7 +2431,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function syncLightnessSliderUI() {
         if (!lightnessSlider) return;
-        if (appThemeMode === "dark") {
+        if (getEffectiveThemeMode() === "dark") {
             lightnessSlider.min = "0";
             lightnessSlider.max = "100";
             lightnessSlider.value = String(appDarkLevel);
@@ -2084,7 +2450,8 @@ document.addEventListener("DOMContentLoaded", () => {
         themeModePills.addEventListener("click", (e) => {
             const btn = e.target.closest("[data-theme-mode]");
             if (!btn) return;
-            const nextMode = btn.getAttribute("data-theme-mode") === "dark" ? "dark" : "light";
+            const rawMode = btn.getAttribute("data-theme-mode");
+            const nextMode = (rawMode === "dark" || rawMode === "light" || rawMode === "system") ? rawMode : "system";
             triggerSubtleFeedback(btn, "light");
             appThemeMode = nextMode;
             storageSet("appThemeMode", appThemeMode);
@@ -2094,6 +2461,22 @@ document.addEventListener("DOMContentLoaded", () => {
             updateAccordionBadges();
             updateSettingsNavPreviews();
         });
+    }
+
+    if (systemColorSchemeMq) {
+        const handleSystemThemeChange = () => {
+            if (appThemeMode !== "system") return;
+            applyThemeColors(appHue, appLightness);
+            syncThemeModeUI();
+            drawColorWheel();
+            updateAccordionBadges();
+            updateSettingsNavPreviews();
+        };
+        if (typeof systemColorSchemeMq.addEventListener === "function") {
+            systemColorSchemeMq.addEventListener("change", handleSystemThemeChange);
+        } else if (typeof systemColorSchemeMq.addListener === "function") {
+            systemColorSchemeMq.addListener(handleSystemThemeChange);
+        }
     }
 
     function syncDensityAndScribblesUI() {
@@ -2135,7 +2518,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (lightnessSlider) {
         lightnessSlider.addEventListener("input", () => {
-            if (appThemeMode === "dark") {
+            if (getEffectiveThemeMode() === "dark") {
                 appDarkLevel = Math.min(100, Math.max(0, parseInt(lightnessSlider.value, 10) || 0));
                 if (lightnessVal) lightnessVal.textContent = String(appDarkLevel);
                 applyThemeColors(appHue, appLightness);
@@ -2361,6 +2744,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function computePauseBoundaryTimes() {
         const pS = getFirstFilledStart();
+        const lastSess = getLastFilledSession();
+        const hasOpenLast = !!(lastSess && lastSess.start && (!lastSess.end || !lastSess.end.h));
+        const { totalGapSecs } = pS ? getSessionMetrics(hasOpenLast ? getNowSecsOfDay() : null) : { totalGapSecs: 0 };
+        const smokeSecs = getTodaySmokeSecs();
+        if (timeEngine) {
+            return timeEngine.computePauseBoundarySchedule(pS, totalGapSecs, smokeSecs);
+        }
         if (!pS) return {
             limit30Time: "", limit45Time: "", limit10hTime: "",
             limit30SafeTime: "", limit45SafeTime: "", limit10hSafeTime: "",
@@ -2369,14 +2759,9 @@ document.addEventListener("DOMContentLoaded", () => {
         const hours = parseInt(pS.h, 10);
         const minutes = parseInt(pS.m, 10) || 0;
         const seconds = parseInt(pS.s, 10) || 0;
-        const lastSess = getLastFilledSession();
-        const hasOpenLast = !!(lastSess && lastSess.start && (!lastSess.end || !lastSess.end.h));
-        const { totalGapSecs } = getSessionMetrics(hasOpenLast ? getNowSecsOfDay() : null);
-        const smokeSecs = getTodaySmokeSecs();
         const remLegal45For10h = Math.max(0, 2700 - totalGapSecs);
         const deductFor10h = Math.max(remLegal45For10h, smokeSecs);
-        const limit10hPresSecs = (10 * 3600) + deductFor10h; // 38700s (10:45:00) bei 0 Pause/Rauchen
-
+        const limit10hPresSecs = (10 * 3600) + deductFor10h;
         const startTime = new Date();
         startTime.setHours(hours, minutes, seconds, 0);
         const addS = (s) => new Date(startTime.getTime() + (s + totalGapSecs) * 1000);
@@ -2831,6 +3216,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const getTodaySmokeSecs = () => isSmoker ? todaySmokeCount * smokeMinutesPerBreak * 60 : 0;
 
     function getDeductionDetails(totalPresSecs, smokeSecs, totalGapSecs = 0) {
+        if (timeEngine) return timeEngine.getDeductionDetails(totalPresSecs, smokeSecs, totalGapSecs);
         let legalPauseSecs = 0;
         if (totalPresSecs >= PAUSE_45_THRESHOLD_SECS) legalPauseSecs = 45 * 60;
         else if (totalPresSecs >= PAUSE_30_THRESHOLD_SECS) legalPauseSecs = 30 * 60;

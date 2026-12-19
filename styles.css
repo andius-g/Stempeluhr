@@ -165,11 +165,8 @@ body {
     justify-content: space-between;
     align-items: center;
     padding: calc(env(safe-area-inset-top, 16px) + 18px) calc(env(safe-area-inset-right, 0px) + 22px) calc(env(safe-area-inset-bottom, 20px) + 14px) calc(env(safe-area-inset-left, 0px) + 22px);
-    background:
-        radial-gradient(circle at 18% 16%, oklch(56% 0.17 var(--hue-deg) / 0.42) 0%, transparent 56%),
-        radial-gradient(circle at 86% 84%, oklch(54% 0.16 calc(var(--hue-deg) + 240deg) / 0.34) 0%, transparent 58%),
-        linear-gradient(155deg, oklch(34% 0.09 var(--hue-deg)) 0%, oklch(22% 0.08 var(--hue-deg)) 100%);
-    color: #ffffff;
+    background: var(--bg-color);
+    color: var(--text-color);
     text-align: center;
     overflow-x: hidden;
     overflow-y: auto;
@@ -2056,8 +2053,8 @@ body.keypad-open .modal-content {
 }
 .theme-mode-pills {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
     width: 100%;
 }
 
@@ -2374,4 +2371,161 @@ html[data-scribbles="off"] .welcome-scatter-field {
     font-size: 0.8em;
     font-weight: 700;
     opacity: 0.84;
+}
+
+/* =========================================================
+   V2.2.3: STARTSCREEN ISOLIERTE FARBEN & LIVE FARB-STUDIO
+   ========================================================= */
+.welcome-overlay.has-custom-bg {
+    background: var(--welcome-custom-bg);
+    color: var(--welcome-custom-text, var(--text-color));
+}
+.welcome-overlay.has-custom-bg .welcome-greeting,
+.welcome-overlay.has-custom-bg .welcome-date-sub,
+.welcome-overlay.has-custom-bg .nav-compass-hint {
+    color: var(--welcome-custom-text, var(--text-color));
+}
+.welcome-overlay.has-custom-bg .scatter-anim-wrap {
+    color: var(--welcome-custom-scribble, var(--primary-color));
+}
+
+.welcome-overlay.has-custom-buttons .btn-welcome-action {
+    background: var(--welcome-custom-btn-come);
+    color: var(--welcome-custom-on-come, #ffffff);
+}
+.welcome-overlay.has-custom-buttons .btn-welcome-action.mode-go {
+    background: var(--welcome-custom-btn-go);
+    color: var(--welcome-custom-on-go, #ffffff);
+}
+.welcome-overlay.has-custom-buttons .welcome-soll-widget {
+    background: var(--welcome-custom-btn-dark, var(--welcome-custom-btn-come));
+    color: var(--welcome-custom-on-dark, #ffffff);
+}
+.welcome-overlay.has-custom-buttons .welcome-pause-widget {
+    background: var(--welcome-custom-btn-light, var(--welcome-custom-btn-come));
+    color: var(--welcome-custom-on-light, #ffffff);
+}
+.welcome-overlay.has-custom-buttons .welcome-pause-widget.is-warner-45 {
+    background: var(--welcome-custom-btn-go);
+    color: var(--welcome-custom-on-go, #ffffff);
+}
+.welcome-overlay.has-custom-buttons .welcome-big-clock {
+    color: var(--welcome-custom-btn-come);
+}
+
+/* Wenn das Farb-Studio offen ist, rückt der Startscreen leicht nach oben, damit alles live sichtbar bleibt */
+.welcome-overlay.is-color-studio-open .welcome-actions-stack {
+    margin-bottom: 248px;
+    transition: margin-bottom 0.22s ease;
+}
+
+.welcome-color-sheet {
+    position: fixed;
+    left: 50%;
+    bottom: calc(env(safe-area-inset-bottom, 8px) + 10px);
+    transform: translate(-50%, 115%);
+    width: calc(100% - 20px);
+    max-width: 410px;
+    z-index: 3200;
+    background-color: var(--surface-card);
+    color: var(--text-color);
+    border: 1.5px solid var(--border-color);
+    border-radius: 18px;
+    padding: 12px 13px 13px;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.22);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    opacity: 0;
+    pointer-events: none;
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+}
+.welcome-color-sheet.is-open {
+    transform: translate(-50%, 0);
+    opacity: 1;
+    pointer-events: auto;
+}
+.wcs-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+.wcs-title {
+    font-size: 0.88em;
+    font-weight: 800;
+}
+.wcs-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.wcs-btn-ghost {
+    padding: 5px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--border-color);
+    background: var(--subcard-bg);
+    color: var(--text-color);
+    font-size: 0.76em;
+    font-weight: 700;
+    cursor: pointer;
+}
+.wcs-btn-done {
+    padding: 5px 12px;
+    border-radius: 999px;
+    border: none;
+    background: var(--primary-color);
+    color: var(--on-primary, #ffffff);
+    font-size: 0.76em;
+    font-weight: 800;
+    cursor: pointer;
+}
+.wcs-target-pills {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+}
+.wcs-wheel-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+canvas#welcomeColorWheel {
+    border-radius: 50%;
+    cursor: crosshair;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.16);
+    touch-action: none;
+    flex-shrink: 0;
+}
+.wcs-controls-col {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.wcs-slider-wrap {
+    margin-top: 0;
+}
+.wcs-scope-pills {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+.wcs-scope-btn {
+    width: 100%;
+    padding: 7px 10px;
+    border-radius: 10px;
+    border: 1.5px solid var(--border-color);
+    background: var(--subcard-bg);
+    color: var(--text-color);
+    font-size: 0.75em;
+    font-weight: 700;
+    cursor: pointer;
+    text-align: center;
+}
+.wcs-scope-btn.selected {
+    background: var(--primary-color);
+    color: var(--on-primary, #ffffff);
+    border-color: var(--primary-color);
 }

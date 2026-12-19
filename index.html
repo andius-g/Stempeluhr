@@ -1,23 +1,23 @@
 <!DOCTYPE html>
 <!-- =========================================================
-     STEMPELUHR & WOCHENÜBERSICHT — VERSION 2.2.1
+     STEMPELUHR & WOCHENÜBERSICHT — VERSION 2.2.3
      ========================================================= -->
 <html lang="de" data-theme="light" data-density="normal">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" id="meta-theme-color" content="#eef4f7">
-    <title>Stempeluhr & Wochenübersicht (v2.2.1)</title>
+    <title>Stempeluhr & Wochenübersicht (v2.2.3)</title>
 
     <link rel="manifest" id="app-manifest-link" href="./manifest.json">
     <link rel="icon" id="fav-32" type="image/png" sizes="32x32" href="./favicon_32.png">
     <link rel="icon" id="fav-192" type="image/png" sizes="192x192" href="./favicon_192.png">
     <link rel="icon" id="fav-base" href="./favicon_192.png" type="image/png">
     <link rel="apple-touch-icon" id="fav-apple" sizes="180x180" href="./favicon_180.png">
-    <link rel="stylesheet" href="./styles.css?v=221">
+    <link rel="stylesheet" href="./styles.css?v=223">
 
     <script>
-        const APP_VERSION = "2.2.1";
+        const APP_VERSION = "2.2.3";
         window.hslToHex = function(h, s, l) {
             h = ((h % 360) + 360) % 360;
             s /= 100; l /= 100;
@@ -48,7 +48,7 @@
         };
 
         (function() {
-            let h = 195, l = 44, darkLevel = 12, themeMode = "light";
+            let h = 195, l = 44, darkLevel = 12, themeMode = "system";
             let styleMode = "classic", rawIntensity = 55, savedIconTheme = "blue";
             let density = "normal", scribblesEnabled = true;
             try {
@@ -59,7 +59,11 @@
                 const pd = parseInt(localStorage.getItem("appDarkLevel"), 10);
                 if (!isNaN(pd)) darkLevel = pd;
                 const savedTheme = localStorage.getItem("appThemeMode");
-                if (savedTheme === "dark" || localStorage.getItem("appThemePreset") === "dark-oled") themeMode = "dark";
+                if (savedTheme === "light" || savedTheme === "dark" || savedTheme === "system") {
+                    themeMode = savedTheme;
+                } else if (localStorage.getItem("appThemePreset") === "dark-oled") {
+                    themeMode = "dark";
+                }
                 if (localStorage.getItem("appStyleMode") === "asymmetric") styleMode = "asymmetric";
                 const pi = parseInt(localStorage.getItem("appAsymIntensity"), 10);
                 if (!isNaN(pi)) rawIntensity = pi;
@@ -69,12 +73,15 @@
                 if (localStorage.getItem("appScribblesEnabled") === "false") scribblesEnabled = false;
             } catch (e) {}
 
+            const systemPrefersDark = !!(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+            const effectiveTheme = themeMode === "system" ? (systemPrefersDark ? "dark" : "light") : themeMode;
+
             const light = Math.min(66, Math.max(28, l));
             const darkPct = Math.min(100, Math.max(0, darkLevel));
             const intensity = Math.min(100, Math.max(0, rawIntensity));
             const root = document.documentElement;
             root.setAttribute("data-style", styleMode);
-            root.setAttribute("data-theme", themeMode);
+            root.setAttribute("data-theme", effectiveTheme);
             root.setAttribute("data-density", density);
             root.setAttribute("data-scribbles", scribblesEnabled ? "on" : "off");
             root.style.setProperty('--hue', h);
@@ -82,9 +89,9 @@
             root.style.setProperty('--asym-intensity', (intensity / 100).toFixed(3));
 
             const meta = document.getElementById("meta-theme-color");
-            if (themeMode === "dark") {
-                const bgL = Math.round((darkPct / 100) * 24); // 0% (Tiefschwarz) -> 24% (Gräulich)
-                const bgHex = window.hslToHex(h, 14, bgL);
+            if (effectiveTheme === "dark") {
+                const bgL = Math.round((darkPct / 100) * 24);
+                const bgHex = window.hslToHex(h, darkPct <= 4 ? 0 : 14, bgL);
                 root.style.backgroundColor = bgHex;
                 if (meta) meta.setAttribute("content", bgHex);
             } else {
@@ -104,12 +111,14 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="Stempeluhr">
 
-    <script src="./scribbles.js?v=221" defer></script>
-    <script src="./holidays-nds.js?v=221" defer></script>
-    <script src="./phrases.js?v=221" defer></script>
-    <script src="./pdf-export.js?v=221" defer></script>
-    <script src="./keypad.js?v=221" defer></script>
-    <script src="./app.js?v=221" defer></script>
+    <script src="./scribbles.js?v=223" defer></script>
+    <script src="./holidays-nds.js?v=223" defer></script>
+    <script src="./phrases.js?v=223" defer></script>
+    <script src="./pdf-export.js?v=223" defer></script>
+    <script src="./keypad.js?v=223" defer></script>
+    <script src="./time-engine.js?v=223" defer></script>
+    <script src="./platform-bridge.js?v=223" defer></script>
+    <script src="./app.js?v=223" defer></script>
 </head>
 <body>
     <div class="edge-bg-layer" id="edge-bg-layer"></div>
@@ -168,6 +177,39 @@
                 <span>← Woche</span>
                 <span id="welcome-vertical-hint">↓ Menü · ↑ Start</span>
                 <span>Uhr →</span>
+            </div>
+        </div>
+
+        <!-- STARTSCREEN LIVE FARB-STUDIO (Öffnet bei Long-Press auf ein Scribble) -->
+        <div class="welcome-color-sheet" id="welcome-color-sheet" role="dialog" aria-label="Startscreen Farben" aria-hidden="true">
+            <div class="wcs-header">
+                <span class="wcs-title">🎨 Startscreen-Farben</span>
+                <div class="wcs-header-actions">
+                    <button type="button" class="wcs-btn-ghost" id="btn-wcs-reset" title="Auf App-Farbe zurücksetzen">↺ Reset</button>
+                    <button type="button" class="wcs-btn-done" id="btn-wcs-close">✓ Fertig</button>
+                </div>
+            </div>
+
+            <div class="wcs-target-pills" id="wcs-target-pills" role="radiogroup" aria-label="Farbbereich wählen">
+                <button type="button" class="widget-mode-pill selected" data-wcs-target="bg">Hintergrund</button>
+                <button type="button" class="widget-mode-pill" data-wcs-target="buttons">Buttons</button>
+            </div>
+
+            <div class="wcs-wheel-row">
+                <canvas id="welcomeColorWheel" width="132" height="132"></canvas>
+                <div class="wcs-controls-col">
+                    <div class="slider-control wcs-slider-wrap">
+                        <label for="welcomeColorLightnessSlider">
+                            <span id="wcsLightnessLabel">Helligkeit:</span>
+                            <span><span id="wcsLightnessVal">92</span>%</span>
+                        </label>
+                        <input type="range" id="welcomeColorLightnessSlider" min="8" max="98" value="92">
+                    </div>
+                    <div class="wcs-scope-pills" id="wcs-scope-pills" role="radiogroup" aria-label="Geltungsbereich">
+                        <button type="button" class="wcs-scope-btn selected" data-wcs-scope="welcome">Nur Startscreen</button>
+                        <button type="button" class="wcs-scope-btn" data-wcs-scope="all">Auf alles anwenden</button>
+                    </div>
+                </div>
             </div>
         </div>
     </section>
@@ -647,14 +689,15 @@
                                         <span class="color-mini-dot dot-2"></span>
                                         <span class="color-mini-dot dot-3"></span>
                                     </span>
-                                    <span class="section-acc-meta" id="acc-meta-color">Hell · 44%</span>
+                                    <span class="section-acc-meta" id="acc-meta-color">System</span>
                                     <span class="section-acc-chevron">›</span>
                                 </span>
                             </button>
                             <div class="section-accordion-body color-wheel-container">
                                 <div class="theme-mode-switch-wrap">
-                                    <div class="theme-mode-pills" id="theme-mode-pills" role="radiogroup" aria-label="Farbschema Hell oder Dunkel">
-                                        <button type="button" class="widget-mode-pill selected" data-theme-mode="light">☀️ Hell</button>
+                                    <div class="theme-mode-pills" id="theme-mode-pills" role="radiogroup" aria-label="Farbschema System, Hell oder Dunkel">
+                                        <button type="button" class="widget-mode-pill selected" data-theme-mode="system">📱 System</button>
+                                        <button type="button" class="widget-mode-pill" data-theme-mode="light">☀️ Hell</button>
                                         <button type="button" class="widget-mode-pill" data-theme-mode="dark">🌙 Dunkel</button>
                                     </div>
                                 </div>
